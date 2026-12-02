@@ -1,6 +1,6 @@
 import type { TaskRepeat } from "@manutencao/shared";
 import type { NextTask } from "../domain/task-repeat-next";
-import type { RepeatCandidate, TaskRepeatStore } from "./task-repeat-ports";
+import type { RepeatCandidate, SeriesTail, TaskRepeatStore } from "./task-repeat-ports";
 
 /** Tarefas em memória para os testes da repetição. */
 export class FakeTaskRepeatStore implements TaskRepeatStore {
@@ -10,6 +10,14 @@ export class FakeTaskRepeatStore implements TaskRepeatStore {
 
   async candidate(id: string): Promise<RepeatCandidate | null> {
     return this.candidates.get(id) ?? null;
+  }
+
+  async seriesTails(dueBefore: Date): Promise<SeriesTail[]> {
+    return [...this.candidates].flatMap(([id, found]): SeriesTail[] => {
+      const { source } = found;
+      if (found.type !== "task" || found.status === "done" || found.hasNext || !source?.dueAt) return [];
+      return source.dueAt < dueBefore ? [{ id, source }] : [];
+    });
   }
 
   async insertNext(previousId: string, next: NextTask, repeat: TaskRepeat): Promise<string | null> {

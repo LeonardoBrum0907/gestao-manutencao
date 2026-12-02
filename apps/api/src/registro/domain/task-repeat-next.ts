@@ -1,6 +1,6 @@
-import { nextRepeatDay, type RecordPriority, type ReminderRule, type TaskReminderBody, type TaskRepeat } from "@manutencao/shared";
+import { nextRepeatDay, scheduledRepeatDay, type RecordPriority, type ReminderRule, type TaskReminderBody, type TaskRepeat } from "@manutencao/shared";
 import { dueAtOnDay } from "./agenda-day";
-import { calendarDay } from "./follow-up";
+import { calendarDay, nextCalendarDay, startOfDay } from "./follow-up";
 import type { RecordState } from "./record-state";
 
 /** A tarefa concluída que tem regra de repetição: o que passa para a próxima. */
@@ -30,6 +30,34 @@ export type NextTask = { state: RecordState; reminders: TaskReminderBody[] };
 export function nextTask(source: RepeatSource, now: Date): NextTask | null {
   const day = nextRepeatDay(source.repeat, source.dueAt ? calendarDay(source.dueAt) : null, calendarDay(now));
   return day ? taskOnDay(source, day, now) : null;
+}
+
+/**
+ * A próxima que nasce pelo relógio da série, sem esperar a conclusão: no primeiro dia da regra depois do prazo,
+ * nunca antes de hoje, no mesmo horário e com os mesmos lembretes. Nula sem prazo ou quando a série terminou.
+ * @example scheduledTask(tarefaDeHojeAs8, quintaMeiaNoite)?.state.dueAt // sexta às 8h
+ */
+export function scheduledTask(source: RepeatSource, now: Date): NextTask | null {
+  if (!source.dueAt) return null;
+  const day = scheduledRepeatDay(source.repeat, calendarDay(source.dueAt), calendarDay(now));
+  return day ? taskOnDay(source, day, now) : null;
+}
+
+/**
+ * Até quando o prazo da última tarefa da série precisa estar para ela ganhar a próxima: o fim de hoje no fuso
+ * do gestor. A próxima nasce quando chega o dia do prazo, cedo o bastante para o lembrete de até 1 dia antes tocar.
+ * @example seriesDueCutoff(new Date("2026-12-03T03:01:00Z")) // 2026-12-04T03:00:00Z (0h de sexta em Brasília)
+ */
+export function seriesDueCutoff(now: Date): Date {
+  return startOfDay(nextCalendarDay(calendarDay(now)));
+}
+
+/**
+ * Reabrir a concluída apaga a próxima só se o relógio da série ainda não a teria criado (o dia do prazo não chegou).
+ * @example keepsNextOnReopen(new Date("2026-12-03T11:00:00Z"), new Date("2026-12-03T15:00:00Z")) // true
+ */
+export function keepsNextOnReopen(dueAt: Date | null, now: Date): boolean {
+  return dueAt !== null && dueAt < seriesDueCutoff(now);
 }
 
 // A tarefa da série no dia dado, no mesmo horário, com os lembretes acompanhando o prazo.

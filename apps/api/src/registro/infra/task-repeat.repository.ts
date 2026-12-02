@@ -4,7 +4,7 @@ import { isRecordPriority, isRecordStatus, isRecordType, isReminderKind, readTas
 import { DomainError } from "../../kernel/domain-error";
 import { reminderWrite } from "../../lembrete/domain/reminder-input";
 import { PrismaService } from "../../prisma/prisma.service";
-import type { RepeatCandidate, TaskRepeatStore } from "../application/task-repeat-ports";
+import type { RepeatCandidate, SeriesTail, TaskRepeatStore } from "../application/task-repeat-ports";
 import type { NextTask, RepeatSource } from "../domain/task-repeat-next";
 
 const candidateSelect = {
@@ -66,6 +66,18 @@ export class TaskRepeatRepository implements TaskRepeatStore {
     }
     const repeat = readTaskRepeat(row.repeat);
     return { type: row.type, status: row.status, hasNext: row.repeatNext !== null, source: repeat ? repeatSource(row, repeat) : null };
+  }
+
+  // A última de cada série é a que ainda não tem próxima (repeatNext vazio); concluída fica com a conclusão.
+  async seriesTails(dueBefore: Date): Promise<SeriesTail[]> {
+    const rows = await this.prisma.record.findMany({
+      where: { type: "task", status: { in: ["open", "in_progress"] }, repeat: { not: Prisma.AnyNull }, dueAt: { lt: dueBefore }, repeatNext: { is: null } },
+      select: { id: true, ...candidateSelect },
+    });
+    return rows.flatMap((row): SeriesTail[] => {
+      const repeat = readTaskRepeat(row.repeat);
+      return repeat ? [{ id: row.id, source: repeatSource(row, repeat) }] : [];
+    });
   }
 
   // repeatOfId é único: duas conclusões ao mesmo tempo gravam só uma próxima; a outra cai aqui e vira nulo.

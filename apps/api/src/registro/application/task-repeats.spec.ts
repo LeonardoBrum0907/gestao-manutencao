@@ -41,8 +41,8 @@ describe("tarefa que se repete: ao salvar", () => {
     assert.equal(store.inserted.length, 1);
   });
 
-  it("reaberta pelo Desfazer apaga a próxima, e concluir de novo faz nascer outra", async () => {
-    const { store, repeats } = setup();
+  it("concluída adiantada e reaberta pelo Desfazer apaga a próxima, e concluir de novo faz nascer outra", async () => {
+    const { store, repeats } = setup({ source: { ...daily, dueAt: new Date("2026-11-04T15:00:00.000Z") } });
     await repeats.afterSave("t1", now);
     store.candidates.set("t1", { ...store.candidates.get("t1")!, status: "open" });
     assert.equal(await repeats.afterSave("t1", now), null);
@@ -50,6 +50,15 @@ describe("tarefa que se repete: ao salvar", () => {
     store.candidates.set("t1", { ...store.candidates.get("t1")!, status: "done" });
     assert.equal(await repeats.afterSave("t1", now), "next-of-t1");
     assert.equal(store.inserted.length, 2);
+  });
+
+  // O relógio da série já cria a próxima no dia do prazo; apagar aqui faria ele criar de novo a cada volta.
+  it("reaberta no dia do prazo ou depois mantém a próxima", async () => {
+    const { store, repeats } = setup();
+    await repeats.afterSave("t1", now);
+    store.candidates.set("t1", { ...store.candidates.get("t1")!, status: "open" });
+    await repeats.afterSave("t1", new Date("2026-11-02T18:00:00.000Z"));
+    assert.deepEqual(store.removedNextOf, []);
   });
 
   it("aberta, sem regra ou que não é tarefa não faz nascer nada", async () => {
