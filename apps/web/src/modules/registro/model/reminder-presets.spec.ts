@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { TaskReminderDto } from "@manutencao/shared";
-import { misfitShortText, presetNote, reminderPresets } from "./reminder-presets";
+import { misfitShortText, presetNote, reminderPresets, skipNote } from "./reminder-presets";
 
 const saved = (rule: Partial<TaskReminderDto>): TaskReminderDto => ({
   id: "r1",
@@ -69,5 +69,15 @@ describe("atalhos de lembrete", () => {
     assert.equal(presetNote(timed), null);
     assert.equal(presetNote(dayOnly), "Às 7h porque o prazo não tem horário.");
     assert.equal(presetNote(noDue), "Com prazo, aparecem opções antes do prazo.");
+  });
+  it("tarefa de todo dia cuja hora de hoje já passou: os atalhos servem e mostram o toque de amanhã", () => {
+    // 21:55 de quarta; tarefa todo dia às 14:30, com o prazo ainda hoje.
+    const daily = { dueAt: "2026-10-28T17:30:00.000Z", dueHasTime: true, repeat: { every: "day" as const } };
+    const presets = reminderPresets(daily, [], now, today);
+    assert.deepEqual(presets.map((preset) => preset.misfit), [null, null, null, null, null, "before_previous"]);
+    assert.equal(presets[1].skipsToday, true);
+    assert.equal(presets[1].fireAt.toISOString(), "2026-10-29T17:15:00.000Z");
+    assert.equal(skipNote(presets), "Hoje já passou: começa na próxima vez.");
+    assert.equal(skipNote(reminderPresets(timed, [], now, today)), null);
   });
 });

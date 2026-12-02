@@ -5,7 +5,7 @@ import { Icon } from "../../../design/ui/icons";
 import { useToast } from "../../../design/ui/toast";
 import { useAddReminder, useRemoveReminder } from "../data/reminders";
 import { todayDay } from "../model/board";
-import { misfitShortText, presetNote, reminderPresets, type ReminderPreset } from "../model/reminder-presets";
+import { misfitShortText, presetNote, reminderPresets, skipNote, type ReminderPreset } from "../model/reminder-presets";
 import { fireShortText } from "../model/reminders";
 import { CustomReminder } from "./reminder-custom";
 import { recordNoteText, recordValueText } from "./record-text";
@@ -38,12 +38,13 @@ function usePresetPick(record: RecordDto, onDone: () => void) {
 function PresetList({ record, saved, onCustom, onDone }: { record: RecordDto; saved: TaskReminderDto[]; onCustom: () => void; onDone: () => void }) {
   const { pick, busy } = usePresetPick(record, onDone);
   const today = todayDay();
-  const note = presetNote(record);
+  const presets = reminderPresets(record, saved, new Date(), today);
+  const notes = [presetNote(record), skipNote(presets)].filter((note): note is string => note !== null);
   return (
     <>
       <span className={`px-3 pb-1 pt-2 ${recordNoteText} font-semibold text-muted`}>Avisar…</span>
-      {reminderPresets(record, saved, new Date(), today).map((preset) => <PresetButton key={preset.key} preset={preset} today={today} busy={busy} onPick={pick} />)}
-      {note ? <span className={`px-3 pb-1 pt-1 ${recordNoteText} text-muted`}>{note}</span> : null}
+      {presets.map((preset) => <PresetButton key={preset.key} preset={preset} today={today} busy={busy} onPick={pick} />)}
+      {notes.map((note) => <span key={note} className={`px-3 pb-1 pt-1 ${recordNoteText} text-muted`}>{note}</span>)}
       <button type="button" onClick={onCustom} className={`${rowClass} mt-1 border-t border-line`}>
         Outro dia e horário…
         <Icon name="chevron" className="h-3.5 w-3.5 self-center text-muted" />

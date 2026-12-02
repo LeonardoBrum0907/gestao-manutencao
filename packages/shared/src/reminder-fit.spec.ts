@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { reminderMisfit, type ReminderTask } from "./reminder-fit";
+import { reminderFirstFire, reminderMisfit, reminderSkipsCurrent, type ReminderTask } from "./reminder-fit";
 
 const before = (minutesBefore: number) => ({ kind: "before" as const, at: null, minutesBefore });
 // Hoje, quarta 02/12/2026, às 15h de Brasília (18h UTC).
@@ -57,5 +57,46 @@ describe("lembrete novo em tarefa que se repete", () => {
 
   it("série que acaba no próximo prazo não tem vez seguinte para conferir", () => {
     assert.equal(reminderMisfit(before(1440), { ...dailyAtEight, repeat: { every: "day", until: "2026-12-03" } }, now), null);
+  });
+});
+
+describe("lembrete em tarefa que se repete e cuja hora de hoje já passou", () => {
+  // O pedido do Léo: tarefa todo dia às 14:30, hoje quarta 02/12; são 17h de Brasília (20h UTC).
+  const dailyAtTwoThirty: ReminderTask = { dueAt: "2026-12-02T17:30:00.000Z", dueHasTime: true, repeat: { every: "day" } };
+  const fivePm = new Date("2026-12-02T20:00:00.000Z");
+
+  it("aceita 15 e 30 min antes: hoje não toca, amanhã toca", () => {
+    assert.equal(reminderMisfit(before(15), dailyAtTwoThirty, fivePm), null);
+    assert.equal(reminderMisfit(before(30), dailyAtTwoThirty, fivePm), null);
+  });
+
+  it("o primeiro toque fica para amanhã no mesmo horário", () => {
+    assert.equal(reminderFirstFire(before(15), dailyAtTwoThirty, fivePm)?.toISOString(), "2026-12-03T17:15:00.000Z");
+    assert.equal(reminderSkipsCurrent(before(15), dailyAtTwoThirty, fivePm), true);
+  });
+
+  it("o que ainda vai tocar hoje não pula", () => {
+    const noon = new Date("2026-12-02T15:00:00.000Z");
+    assert.equal(reminderFirstFire(before(15), dailyAtTwoThirty, noon)?.toISOString(), "2026-12-02T17:15:00.000Z");
+    assert.equal(reminderSkipsCurrent(before(15), dailyAtTwoThirty, noon), false);
+  });
+
+  it("hora fixa de hoje que já passou anda para amanhã", () => {
+    const at = { kind: "at" as const, at: "2026-12-02T17:00:00.000Z", minutesBefore: null };
+    assert.equal(reminderMisfit(at, dailyAtTwoThirty, fivePm), null);
+    assert.equal(reminderFirstFire(at, dailyAtTwoThirty, fivePm)?.toISOString(), "2026-12-03T17:00:00.000Z");
+  });
+
+  it("1 dia antes continua caindo na vez anterior", () => {
+    assert.equal(reminderMisfit(before(1440), dailyAtTwoThirty, fivePm), "before_previous");
+  });
+
+  it("sem repetição, o que já passou continua recusado", () => {
+    assert.equal(reminderMisfit(before(15), { ...dailyAtTwoThirty, repeat: null }, fivePm), "past");
+    assert.equal(reminderSkipsCurrent(before(15), { ...dailyAtTwoThirty, repeat: null }, fivePm), false);
+  });
+
+  it("série que acaba hoje não tem próxima vez: recusa", () => {
+    assert.equal(reminderMisfit(before(15), { ...dailyAtTwoThirty, repeat: { every: "day", until: "2026-12-02" } }, fivePm), "past");
   });
 });

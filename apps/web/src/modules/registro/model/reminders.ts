@@ -4,7 +4,9 @@ import {
   REMINDER_MORNING_HOUR,
   beforeLabel,
   reminderFireAt,
+  reminderFirstFire,
   type ReminderDue,
+  type TaskRepeat,
   type TaskReminderDto,
 } from "@manutencao/shared";
 import { dayLabel, dueDay } from "./board";
@@ -38,13 +40,15 @@ function ruleText(reminder: TaskReminderDto, due: ReminderDue): string {
 }
 
 /**
- * Título e detalhe de um lembrete. Adiado pela notificação, o detalhe diz para quando.
+ * Título e detalhe de um lembrete. Adiado pela notificação, o detalhe diz para quando. Na tarefa que se repete,
+ * o título é o próximo toque de verdade.
  * Ex.: `reminderText({ kind: "before", minutesBefore: 60, … }, { dueAt, dueHasTime: true }, "2026-10-16")`
  * → `{ title: "Hoje às 13:30", detail: "1 h antes do prazo" }`
  */
-export function reminderText(reminder: TaskReminderDto, due: ReminderDue, today: string, now: Date = new Date()): ReminderText {
+export function reminderText(reminder: TaskReminderDto, due: ReminderDue & { repeat?: TaskRepeat | null }, today: string, now: Date = new Date()): ReminderText {
   const snoozed = reminder.snoozedUntil ? new Date(reminder.snoozedUntil) : null;
-  const fireAt = reminderFireAt(reminder, due);
+  // Na tarefa que se repete, o que já passou hoje mostra o toque da próxima vez (é quando vai tocar).
+  const fireAt = due.repeat ? reminderFirstFire(reminder, { ...due, repeat: due.repeat }, now) : reminderFireAt(reminder, due);
   // Sem prazo, o "antes do prazo" ainda não tem hora: a regra vira o título até o prazo chegar.
   const title = fireAt ? fireText(fireAt, today) : beforeLabel(reminder.minutesBefore ?? 0, true);
   if (snoozed && snoozed > now) return { title, detail: `Adiado para ${fireText(snoozed, today).toLowerCase()}` };

@@ -52,4 +52,14 @@ describe("lembretes da tarefa", () => {
     await reminders.add("t3", { kind: "before", minutesBefore: 15 }, now);
     assert.deepEqual(store.reminders.map((item) => item.minutesBefore), [15]);
   });
+  // Pedido do Léo: tarefa todo dia às 14:30, lembrete 15 min antes pedido às 17h. Hoje não toca; amanhã toca.
+  it("na tarefa que se repete, aceita o lembrete que já passou hoje (pula para a próxima vez)", async () => {
+    const { reminders, store } = setup();
+    store.tasks.set("t4", { type: "task", dueAt: new Date("2026-12-02T17:30:00.000Z"), dueHasTime: true, repeat: { every: "day" } });
+    const fivePm = new Date("2026-12-02T20:00:00.000Z");
+    await reminders.add("t4", { kind: "before", minutesBefore: 15 }, fivePm);
+    assert.deepEqual(store.reminders.map((item) => item.minutesBefore), [15]);
+    store.tasks.set("t5", { type: "task", dueAt: new Date("2026-12-02T17:30:00.000Z"), dueHasTime: true, repeat: null });
+    await assert.rejects(reminders.add("t5", { kind: "before", minutesBefore: 15 }, fivePm), (error: unknown) => error instanceof DomainError && /já passou/.test(error.message));
+  });
 });

@@ -42,4 +42,9 @@ describe("lembretes na ficha", () => {
     assert.equal(fireShortText(new Date("2026-10-18T10:00:00.000Z"), today), "18 out, 07:00");
     assert.equal(fireShortText(new Date("2026-10-16T16:30:00.000Z"), today), "Hoje, 13:30");
   });
+  it("na tarefa que se repete, o que já passou hoje mostra o toque da próxima vez", () => {
+    const daily = { dueAt: "2026-10-16T12:30:00.000Z", dueHasTime: true, repeat: { every: "day" as const } };
+    assert.equal(reminderText(base, daily, today, now).title, "Amanhã às 08:30");
+    assert.equal(reminderText(base, { ...daily, repeat: null }, today, now).title, "Hoje às 08:30");
+  });
 });

@@ -3,8 +3,9 @@ import {
   BEFORE_OPTIONS_TIMED,
   MINUTES_PER_DAY,
   beforeLabel,
-  reminderFireAt,
+  reminderFirstFire,
   reminderMisfit,
+  reminderSkipsCurrent,
   type ReminderDue,
   type ReminderMisfit,
   type ReminderRule,
@@ -27,6 +28,8 @@ export type ReminderPreset = {
   savedId: string | null;
   // Não está gravado e não tocaria: já passou ou, na tarefa que se repete, cai na vez anterior. Aparece cinza.
   misfit: ReminderMisfit | null;
+  // Na tarefa que se repete, já passou nesta vez: serve, mas só começa na próxima (fireAt já é a da próxima).
+  skipsToday: boolean;
 };
 
 type PresetDraft = Pick<ReminderPreset, "key" | "label" | "body">;
@@ -83,9 +86,10 @@ export function reminderPresets(task: ReminderTask, saved: TaskReminderDto[], no
   const drafts = task.dueAt === null ? fixedDrafts(now, today) : beforeDrafts(task);
   return drafts.map((draft) => {
     const rule = bodyRule(draft.body);
-    const fireAt = reminderFireAt(rule, task) ?? now;
+    const fireAt = reminderFirstFire(rule, task, now) ?? now;
     const savedId = saved.find((reminder) => sameRule(reminder, draft.body, task))?.id ?? null;
-    return { ...draft, fireAt, savedId, misfit: savedId === null ? reminderMisfit(rule, task, now) : null };
+    const misfit = savedId === null ? reminderMisfit(rule, task, now) : null;
+    return { ...draft, fireAt, savedId, misfit, skipsToday: misfit === null && reminderSkipsCurrent(rule, task, now) };
   });
 }
 
@@ -95,6 +99,14 @@ export function reminderPresets(task: ReminderTask, saved: TaskReminderDto[], no
  */
 export function misfitShortText(misfit: ReminderMisfit): string {
   return misfit === "past" ? "Já passou" : "Cai na vez anterior";
+}
+
+/**
+ * Aviso discreto quando algum atalho da tarefa que se repete já passou hoje e só começa na próxima vez.
+ * Ex.: `skipNote(reminderPresets(todoDiaAs1430, [], as17h, hoje))` → `"Hoje já passou: começa na próxima vez."`
+ */
+export function skipNote(presets: readonly ReminderPreset[]): string | null {
+  return presets.some((preset) => preset.skipsToday) ? "Hoje já passou: começa na próxima vez." : null;
 }
 
 /**
