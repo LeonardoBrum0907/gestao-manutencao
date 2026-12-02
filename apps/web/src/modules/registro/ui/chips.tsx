@@ -1,10 +1,9 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { FeedbackTone, RecordPriority, RecordType } from "@manutencao/shared";
 import { SelectInput } from "../../../design/ui/controls";
 import { Icon, type IconName } from "../../../design/ui/icons";
 import { useLines, useMachines, useMembers, useSubassemblies } from "../../cadastro/data/cadastro";
 import { subassemblyChoices } from "../../cadastro/model/machine-spot";
-import { dayLabel, nextDay } from "../model/board";
 import { priorityLabel, recordShortName, recordTypeIcon, toneLabel } from "../model/record";
 
 // Etiquetas do cartão de adicionar (no estilo do Todoist): cada uma abre a lista de escolha e,
@@ -59,62 +58,6 @@ export function Chip({ label, value, icon, tone = "text-app", onChange, onClear,
           <Icon name="close" className={plain ? "h-3.5 w-3.5" : "h-3 w-3"} />
         </button>
       ) : null}
-    </span>
-  );
-}
-
-const PICK = "escolher";
-
-function dayTone(day: string, today: string): string {
-  if (day < today) return "text-danger";
-  if (day === today) return "text-accent";
-  return "text-app";
-}
-
-type PickerInput = HTMLInputElement & { showPicker?: () => void };
-
-/**
- * Prazo: Hoje, Amanhã ou outra data (abre o calendário do aparelho). `day` em "AAAA-MM-DD".
- * Ex.: `<DueChip day={day} today={board.today} onChange={setDay} />`
- */
-export function DueChip({ day, today, onChange }: { day: string | null; today: string; onChange: (day: string | null) => void }) {
-  const picker = useRef<PickerInput>(null);
-  const [typing, setTyping] = useState(false);
-  const typingText = useContext(PlainChips) ? "text-[15px]" : "text-[13px]";
-  const tomorrow = nextDay(today);
-  const custom = day && day !== today && day !== tomorrow ? day : null;
-
-  function choose(value: string) {
-    if (value !== PICK) return onChange(value || null);
-    try {
-      picker.current?.showPicker?.();
-      if (!picker.current?.showPicker) setTyping(true);
-    } catch {
-      setTyping(true);
-    }
-  }
-
-  return (
-    <span className="relative inline-flex">
-      <Chip label="Prazo" value={day ?? ""} icon="calendar" tone={day ? dayTone(day, today) : undefined} onChange={choose} onClear={() => onChange(null)}>
-        {day ? null : <option value="">Data</option>}
-        <option value={today}>Hoje</option>
-        <option value={tomorrow}>Amanhã</option>
-        {custom ? <option value={custom}>{dayLabel(custom, today)}</option> : null}
-        <option value={PICK}>Escolher data…</option>
-      </Chip>
-      <input
-        ref={picker}
-        type="date"
-        aria-label="Data do prazo"
-        tabIndex={typing ? 0 : -1}
-        value={day ?? ""}
-        onChange={(event) => {
-          onChange(event.target.value || null);
-          setTyping(false);
-        }}
-        className={typing ? `ml-1 rounded-md border border-line bg-surface px-2 py-1 ${typingText} text-app` : "pointer-events-none absolute inset-0 opacity-0"}
-      />
     </span>
   );
 }
