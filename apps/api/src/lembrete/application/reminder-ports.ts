@@ -1,10 +1,13 @@
-import type { PushMessage, PushSendResultDto, TaskReminderDto } from "@manutencao/shared";
+import type { PushMessage, PushSendResultDto, ReminderTask, TaskReminderDto } from "@manutencao/shared";
 import type { ReminderWrite } from "../domain/reminder-input";
 import type { ReminderCandidate } from "../domain/reminder-schedule";
 
+/** O registro visto por quem cria lembrete. */
+export type ReminderRecord = ReminderTask & { type: string; reminders: number };
+
 export interface ReminderStore {
-  /** Tipo do registro (só tarefa tem lembrete) e quantos lembretes ele já tem; nulo se não existe. */
-  task(recordId: string): Promise<{ type: string; reminders: number } | null>;
+  /** Tipo do registro (só tarefa tem lembrete), quantos lembretes ele já tem, prazo e repetição; nulo se não existe. */
+  task(recordId: string): Promise<ReminderRecord | null>;
   list(recordId: string): Promise<TaskReminderDto[]>;
   add(recordId: string, write: ReminderWrite): Promise<TaskReminderDto>;
   remove(id: string): Promise<boolean>;

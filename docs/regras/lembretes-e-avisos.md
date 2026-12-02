@@ -7,14 +7,18 @@ Lembretes de tarefa disparados por Web Push, e a inscrição dos aparelhos que r
 - `apps/api/src/lembrete/domain/{reminder-input,reminder-schedule,reminder-message}.ts` (com specs)
 - `apps/api/src/lembrete/application/task-reminders.ts`, `reminder-dispatch.ts`; `lembrete/infra/reminder-clock.ts`
 - `apps/api/src/aviso/domain/push-subscription.ts`, `push-message.ts`; `aviso/application/push-devices.ts`; `aviso/infra/web-push.sender.ts`
-- `packages/shared/src/reminder.ts`; chaves em `apps/api/src/env.ts` (`readVapidKeys`)
+- `packages/shared/src/reminder.ts`, `reminder-fit.ts`; chaves em `apps/api/src/env.ts` (`readVapidKeys`)
 
 ## Regras: lembretes
 
 - Só tarefa tem lembrete, até 5 por tarefa (`MAX_REMINDERS_PER_TASK`). Tipos: `at` (data e hora fixa) e `before` (minutos antes do prazo).
 - Prazo sem horário: o `before` toca às 7h do dia ou da véspera. `before` sem prazo não toca.
 - O relógio confere a cada 1 minuto (`TICK_MS`).
-- Tarefa que se repete e ninguém conclui rola à 0h para o próximo dia (ver [Registro](registro.md)); como o prazo mudou, o lembrete toca de novo na hora nova. Só toca se a hora nova cair depois dessa 0h: "1 dia antes" numa tarefa de todo dia, ou "1 h antes" de um prazo à 0h30, não tocam depois de rolar *(inferido)*.
+- Lembrete novo precisa tocar (`reminderMisfit` no shared, `assertReminderFits` na API, que responde 400 com a mensagem): recusa o que tocaria num horário que já passou (folga de 1 min, `REMINDER_PAST_SLACK_MS`), por exemplo 2 h antes de um prazo hoje às 15h pedido às 14h. "Antes do prazo" sem prazo ainda é aceito: toca quando houver prazo.
+- Na tarefa que se repete, recusa também o lembrete que, na vez seguinte, tocaria antes da 0h que fecha o dia do prazo atual: até essa 0h a vez atual segue aberta, então ele nunca tocaria depois que ela rola. Ex.: tarefa de todo dia às 8h aceita até 8 h antes, mas não "1 dia antes"; toda semana aceita "1 dia antes". A conta olha só a vez seguinte da regra.
+- Na ficha, o atalho que não serve fica cinza com "Já passou" ou "Cai na vez anterior"; em "Outro dia e horário", a prévia explica e o Adicionar fica desligado.
+- A regra vale ao criar o lembrete. Mudar o prazo ou a repetição depois não apaga lembretes que deixaram de servir; eles só não tocam.
+- Tarefa que se repete e ninguém conclui rola à 0h para o próximo dia (ver [Registro](registro.md)); como o prazo mudou, o lembrete toca de novo na hora nova.
 - Toca uma vez por hora-alvo (`sentFor`); se o prazo mudar depois do toque, toca de novo na hora nova.
 - Não toca o que já tinha passado quando o lembrete foi criado (folga de 1 min) nem o que passou há mais de 3 h, por exemplo com a API parada (`dueFireAt`, `LATE_REMINDER_LIMIT_MS`).
 - "Adiar 1 h" empurra o toque 1 h (`SNOOZE_MS`). Botões da notificação: Concluir e Adiar 1 h.

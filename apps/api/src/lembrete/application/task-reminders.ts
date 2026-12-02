@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { TaskReminderDto } from "@manutencao/shared";
 import { DomainError } from "../../kernel/domain-error";
-import { assertCanAddReminder, parseReminderBody } from "../domain/reminder-input";
+import { assertCanAddReminder, assertReminderFits, parseReminderBody } from "../domain/reminder-input";
 import { REMINDER_STORE, type ReminderStore } from "./reminder-ports";
 
 // "Adiar 1 h" da notificação.
@@ -16,10 +16,15 @@ export class TaskReminders {
     return this.store.list(recordId);
   }
 
-  async add(recordId: string, body: unknown): Promise<TaskReminderDto> {
+  /**
+   * Cria o lembrete, se a tarefa aceita mais um e ele ainda vai tocar (ver assertReminderFits).
+   * @example await reminders.add("t1", { kind: "before", minutesBefore: 15 }) // { id: "r1", … }
+   */
+  async add(recordId: string, body: unknown, now: Date = new Date()): Promise<TaskReminderDto> {
     const write = parseReminderBody(body);
     const task = await this.store.task(recordId);
     assertCanAddReminder(task, task?.reminders ?? 0);
+    if (task) assertReminderFits(write, task, now);
     return this.store.add(recordId, write);
   }
 

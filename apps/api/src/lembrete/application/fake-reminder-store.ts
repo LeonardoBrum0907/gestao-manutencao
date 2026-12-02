@@ -1,11 +1,11 @@
-import type { PushMessage, PushSendResultDto, TaskReminderDto } from "@manutencao/shared";
+import type { PushMessage, PushSendResultDto, ReminderTask, TaskReminderDto } from "@manutencao/shared";
 import type { ReminderWrite } from "../domain/reminder-input";
 import type { ReminderCandidate } from "../domain/reminder-schedule";
 import type { ReminderPush, ReminderStore } from "./reminder-ports";
 
 /** Banco de lembretes em memória para os testes. */
 export class FakeReminderStore implements ReminderStore {
-  readonly tasks = new Map<string, { type: string }>();
+  readonly tasks = new Map<string, { type: string } & Partial<ReminderTask>>();
   candidatesList: ReminderCandidate[] = [];
   readonly reminders: TaskReminderDto[] = [];
   readonly sent: { id: string; fireAt: string }[] = [];
@@ -13,7 +13,9 @@ export class FakeReminderStore implements ReminderStore {
 
   async task(recordId: string) {
     const task = this.tasks.get(recordId);
-    return task ? { type: task.type, reminders: this.reminders.filter((item) => item.recordId === recordId).length } : null;
+    if (!task) return null;
+    const reminders = this.reminders.filter((item) => item.recordId === recordId).length;
+    return { type: task.type, reminders, dueAt: task.dueAt ?? null, dueHasTime: task.dueHasTime ?? false, repeat: task.repeat ?? null };
   }
 
   async list(recordId: string) {

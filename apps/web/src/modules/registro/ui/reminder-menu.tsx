@@ -5,7 +5,7 @@ import { Icon } from "../../../design/ui/icons";
 import { useToast } from "../../../design/ui/toast";
 import { useAddReminder, useRemoveReminder } from "../data/reminders";
 import { todayDay } from "../model/board";
-import { presetNote, reminderPresets, type ReminderPreset } from "../model/reminder-presets";
+import { misfitShortText, presetNote, reminderPresets, type ReminderPreset } from "../model/reminder-presets";
 import { fireShortText } from "../model/reminders";
 import { CustomReminder } from "./reminder-custom";
 import { recordNoteText, recordValueText } from "./record-text";
@@ -15,12 +15,12 @@ const rowClass = `flex w-full items-center justify-between gap-3 px-3 py-2 text-
 function PresetButton({ preset, today, busy, onPick }: { preset: ReminderPreset; today: string; busy: boolean; onPick: (preset: ReminderPreset) => void }) {
   const saved = preset.savedId !== null;
   return (
-    <button type="button" aria-pressed={saved} disabled={busy || preset.past} onClick={() => onPick(preset)} className={rowClass}>
+    <button type="button" aria-pressed={saved} disabled={busy || preset.misfit !== null} onClick={() => onPick(preset)} className={rowClass}>
       <span className="flex items-center gap-1.5 whitespace-nowrap">
         {saved ? <Icon name="check" className="h-4 w-4 text-accent" /> : <span className="w-4" />}
         {preset.label}
       </span>
-      <span className={`shrink-0 ${recordNoteText} tabular-nums text-muted`}>{preset.past ? "Já passou" : fireShortText(preset.fireAt, today)}</span>
+      <span className={`shrink-0 ${recordNoteText} tabular-nums text-muted`}>{preset.misfit ? misfitShortText(preset.misfit) : fireShortText(preset.fireAt, today)}</span>
     </button>
   );
 }

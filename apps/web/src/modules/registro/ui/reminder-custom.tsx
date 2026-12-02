@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { RecordDto } from "@manutencao/shared";
+import { reminderMisfit, type RecordDto, type ReminderMisfit } from "@manutencao/shared";
 import { errorMessage } from "../../../app/http";
 import { TimeInput } from "../../../design/ui/time-input";
 import { useToast } from "../../../design/ui/toast";
@@ -35,9 +35,14 @@ function DayChips({ choices, day, onPick }: { choices: DayChoice[]; day: string;
   );
 }
 
-function FirePreview({ at, today }: { at: Date | null; today: string }) {
+const MISFIT_TEXT: Record<ReminderMisfit, string> = {
+  past: "Esse horário já passou.",
+  before_previous: "Nesta tarefa que se repete, esse horário cai na vez anterior e não tocaria nas próximas.",
+};
+
+function FirePreview({ at, misfit, today }: { at: Date | null; misfit: ReminderMisfit | null; today: string }) {
   if (!at) return <p className={`${recordNoteText} text-muted`}>Escolha o horário.</p>;
-  if (at.getTime() <= Date.now()) return <p className={`${recordNoteText} text-danger`}>Esse horário já passou.</p>;
+  if (misfit) return <p className={`${recordNoteText} text-danger`}>{MISFIT_TEXT[misfit]}</p>;
   return <p className={`rounded-md bg-accent-soft px-2.5 py-1.5 ${recordValueText} text-app`}>Vai tocar <strong className="tabular-nums">{fireText(at, today).toLowerCase()}</strong></p>;
 }
 
@@ -52,7 +57,8 @@ export function CustomReminder({ record, onBack, onDone }: { record: RecordDto; 
   const [day, setDay] = useState(() => nextDay(today));
   const [clock, setClock] = useState(DEFAULT_CLOCK);
   const at = CLOCK.test(clock) ? new Date(dueAtWithClock(day, clock)) : null;
-  const ready = at !== null && at.getTime() > Date.now();
+  const misfit = at ? reminderMisfit({ kind: "at", at: at.toISOString(), minutesBefore: null }, record, new Date()) : null;
+  const ready = at !== null && misfit === null;
   const submit = () => at && add.mutate({ kind: "at", at: at.toISOString() }, { onSuccess: onDone, onError: (error) => toast({ text: errorMessage(error) }) });
   return (
     <div className="flex flex-col gap-2.5 p-3">
@@ -62,7 +68,7 @@ export function CustomReminder({ record, onBack, onDone }: { record: RecordDto; 
       <div className="w-36 self-start">
         <TimeInput aria-label="Hora do lembrete" value={clock} onChange={setClock} />
       </div>
-      <FirePreview at={at} today={today} />
+      <FirePreview at={at} misfit={misfit} today={today} />
       <div className="flex gap-2">
         <button type="button" onClick={submit} disabled={!ready || add.isPending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-contrast disabled:opacity-50">
           Adicionar

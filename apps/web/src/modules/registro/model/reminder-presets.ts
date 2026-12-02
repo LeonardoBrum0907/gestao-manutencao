@@ -4,8 +4,11 @@ import {
   MINUTES_PER_DAY,
   beforeLabel,
   reminderFireAt,
+  reminderMisfit,
   type ReminderDue,
+  type ReminderMisfit,
   type ReminderRule,
+  type ReminderTask,
   type TaskReminderBody,
   type TaskReminderDto,
 } from "@manutencao/shared";
@@ -22,8 +25,8 @@ export type ReminderPreset = {
   fireAt: Date;
   // Lembrete já gravado igual a este atalho: tocar de novo tira.
   savedId: string | null;
-  // Já passou e não está gravado: aparece cinza.
-  past: boolean;
+  // Não está gravado e não tocaria: já passou ou, na tarefa que se repete, cai na vez anterior. Aparece cinza.
+  misfit: ReminderMisfit | null;
 };
 
 type PresetDraft = Pick<ReminderPreset, "key" | "label" | "body">;
@@ -73,16 +76,25 @@ function bodyRule(body: TaskReminderBody): ReminderRule {
 
 /**
  * Atalhos de lembrete para a tarefa: antes do prazo quando ela tem prazo; horas fixas quando não tem.
- * Ex.: `reminderPresets({ dueAt: "2026-10-30T17:30:00.000Z", dueHasTime: true }, [], now, "2026-10-28")[3]`
- * → `{ label: "1 h antes", fireAt: 30/10 16:30Z, savedId: null, past: false, … }`
+ * Ex.: `reminderPresets({ dueAt: "2026-10-30T17:30:00.000Z", dueHasTime: true, repeat: null }, [], now, "2026-10-28")[3]`
+ * → `{ label: "1 h antes", fireAt: 30/10 16:30Z, savedId: null, misfit: null, … }`
  */
-export function reminderPresets(due: ReminderDue, saved: TaskReminderDto[], now: Date, today: string): ReminderPreset[] {
-  const drafts = due.dueAt === null ? fixedDrafts(now, today) : beforeDrafts(due);
+export function reminderPresets(task: ReminderTask, saved: TaskReminderDto[], now: Date, today: string): ReminderPreset[] {
+  const drafts = task.dueAt === null ? fixedDrafts(now, today) : beforeDrafts(task);
   return drafts.map((draft) => {
-    const fireAt = reminderFireAt(bodyRule(draft.body), due) ?? now;
-    const savedId = saved.find((reminder) => sameRule(reminder, draft.body, due))?.id ?? null;
-    return { ...draft, fireAt, savedId, past: savedId === null && fireAt.getTime() <= now.getTime() };
+    const rule = bodyRule(draft.body);
+    const fireAt = reminderFireAt(rule, task) ?? now;
+    const savedId = saved.find((reminder) => sameRule(reminder, draft.body, task))?.id ?? null;
+    return { ...draft, fireAt, savedId, misfit: savedId === null ? reminderMisfit(rule, task, now) : null };
   });
+}
+
+/**
+ * O que o atalho cinza diz no lugar da hora.
+ * Ex.: `misfitShortText("before_previous")` → `"Cai na vez anterior"`
+ */
+export function misfitShortText(misfit: ReminderMisfit): string {
+  return misfit === "past" ? "Já passou" : "Cai na vez anterior";
 }
 
 /**

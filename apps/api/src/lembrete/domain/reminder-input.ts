@@ -1,4 +1,4 @@
-import { isReminderKind, MAX_MINUTES_BEFORE, type ReminderKind, type TaskReminderBody } from "@manutencao/shared";
+import { isReminderKind, MAX_MINUTES_BEFORE, REMINDER_MISFIT_TEXT, reminderMisfit, type ReminderKind, type ReminderTask, type TaskReminderBody } from "@manutencao/shared";
 import { DomainError } from "../../kernel/domain-error";
 import { readObject } from "../../kernel/parse";
 
@@ -49,4 +49,15 @@ export function assertCanAddReminder(task: { type: string } | null, existing: nu
   if (existing >= MAX_REMINDERS_PER_TASK) {
     throw new DomainError("reminders", 400, `A tarefa já tem ${existing} lembretes; o máximo é ${MAX_REMINDERS_PER_TASK}.`);
   }
+}
+
+/**
+ * O lembrete novo precisa tocar: nem num horário que já passou, nem (na tarefa que se repete) antes de acabar o dia
+ * da vez anterior. A tela já deixa esses atalhos cinza; aqui a API garante para qualquer cliente.
+ * @example assertReminderFits({ kind: "before", at: null, minutesBefore: 120 }, tarefaHojeAs15h, hojeAs14h) // lança 400
+ */
+export function assertReminderFits(write: ReminderWrite, task: ReminderTask, now: Date): void {
+  const rule = { kind: write.kind, at: write.at?.toISOString() ?? null, minutesBefore: write.minutesBefore };
+  const misfit = reminderMisfit(rule, task, now);
+  if (misfit) throw new DomainError(write.kind === "at" ? "at" : "minutesBefore", 400, REMINDER_MISFIT_TEXT[misfit]);
 }
