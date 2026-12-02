@@ -29,7 +29,11 @@ export type NextTask = { state: RecordState; reminders: TaskReminderBody[] };
  */
 export function nextTask(source: RepeatSource, now: Date): NextTask | null {
   const day = nextRepeatDay(source.repeat, source.dueAt ? calendarDay(source.dueAt) : null, calendarDay(now));
-  if (!day) return null;
+  return day ? taskOnDay(source, day, now) : null;
+}
+
+// A tarefa da série no dia dado, no mesmo horário, com os lembretes acompanhando o prazo.
+function taskOnDay(source: RepeatSource, day: string, now: Date): NextTask {
   const dueAt = dueAtOnDay(day, source.dueAt);
   return { state: nextState(source, dueAt, now), reminders: shiftReminders(source.reminders, source.dueAt, dueAt) };
 }
