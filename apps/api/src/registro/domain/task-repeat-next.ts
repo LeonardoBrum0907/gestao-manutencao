@@ -1,6 +1,6 @@
-import { nextRepeatDay, scheduledRepeatDay, type RecordPriority, type ReminderRule, type TaskReminderBody, type TaskRepeat } from "@manutencao/shared";
+import { nextRepeatDay, rolledRepeatDay, type RecordPriority, type ReminderRule, type TaskReminderBody, type TaskRepeat } from "@manutencao/shared";
 import { dueAtOnDay } from "./agenda-day";
-import { calendarDay, nextCalendarDay, startOfDay } from "./follow-up";
+import { calendarDay, startOfDay } from "./follow-up";
 import type { RecordState } from "./record-state";
 
 /** A tarefa concluída que tem regra de repetição: o que passa para a próxima. */
@@ -32,32 +32,27 @@ export function nextTask(source: RepeatSource, now: Date): NextTask | null {
   return day ? taskOnDay(source, day, now) : null;
 }
 
+/** O prazo que a tarefa esquecida perde (from) e o que ela ganha (to) ao rolar para o próximo dia da série. */
+export type RolledDue = { from: Date; to: Date };
+
 /**
- * A próxima que nasce pelo relógio da série, sem esperar a conclusão: no primeiro dia da regra depois do prazo,
- * nunca antes de hoje, no mesmo horário e com os mesmos lembretes. Nula sem prazo ou quando a série terminou.
- * @example scheduledTask(tarefaDeHojeAs8, quintaMeiaNoite)?.state.dueAt // sexta às 8h
+ * Prazo antes do qual a tarefa da série que ninguém concluiu rola: a 0h de hoje no fuso do gestor, ou seja,
+ * o dia do prazo acabou sem conclusão.
+ * @example seriesRollCutoff(new Date("2026-12-04T03:01:00Z")) // 2026-12-04T03:00:00Z (0h de sexta em Brasília)
  */
-export function scheduledTask(source: RepeatSource, now: Date): NextTask | null {
+export function seriesRollCutoff(now: Date): Date {
+  return startOfDay(calendarDay(now));
+}
+
+/**
+ * Para onde vai o prazo da tarefa esquecida: o primeiro dia da regra depois do prazo, nunca antes de hoje, no
+ * mesmo horário. É a mesma tarefa que muda de prazo, não uma nova. Nulo sem prazo ou quando a série terminou.
+ * @example rolledDue(tarefaDeQuintaAs8, sextaMeiaNoite)?.to // sexta às 8h
+ */
+export function rolledDue(source: RepeatSource, now: Date): RolledDue | null {
   if (!source.dueAt) return null;
-  const day = scheduledRepeatDay(source.repeat, calendarDay(source.dueAt), calendarDay(now));
-  return day ? taskOnDay(source, day, now) : null;
-}
-
-/**
- * Até quando o prazo da última tarefa da série precisa estar para ela ganhar a próxima: o fim de hoje no fuso
- * do gestor. A próxima nasce quando chega o dia do prazo, cedo o bastante para o lembrete de até 1 dia antes tocar.
- * @example seriesDueCutoff(new Date("2026-12-03T03:01:00Z")) // 2026-12-04T03:00:00Z (0h de sexta em Brasília)
- */
-export function seriesDueCutoff(now: Date): Date {
-  return startOfDay(nextCalendarDay(calendarDay(now)));
-}
-
-/**
- * Reabrir a concluída apaga a próxima só se o relógio da série ainda não a teria criado (o dia do prazo não chegou).
- * @example keepsNextOnReopen(new Date("2026-12-03T11:00:00Z"), new Date("2026-12-03T15:00:00Z")) // true
- */
-export function keepsNextOnReopen(dueAt: Date | null, now: Date): boolean {
-  return dueAt !== null && dueAt < seriesDueCutoff(now);
+  const day = rolledRepeatDay(source.repeat, calendarDay(source.dueAt), calendarDay(now));
+  return day ? { from: source.dueAt, to: dueAtOnDay(day, source.dueAt) } : null;
 }
 
 // A tarefa da série no dia dado, no mesmo horário, com os lembretes acompanhando o prazo.

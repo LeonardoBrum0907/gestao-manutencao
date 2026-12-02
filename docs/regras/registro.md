@@ -39,12 +39,15 @@ Os registros do gestor (tarefa, observação, problema e entrada rápida), com c
 
 ### Conclusão e repetição
 - Concluir grava `completedAt` só se estiver vazio; reabrir apaga (`completionWrite`).
-- Tarefa repetida: a próxima nasce com o mesmo texto, local, responsável, prioridade e lembretes, e o mesmo horário. O lembrete "antes" acompanha o prazo; o "fixo" anda os mesmos dias; anexos não passam.
-- Ela nasce no que vier primeiro: ao concluir a atual (`nextTask`, prazo no próximo dia da regra depois do prazo ou de hoje, o que for mais tarde) ou à 0h do dia do prazo, mesmo que ninguém conclua (`TaskRepeatSchedule`, relógio de 1 minuto em `TaskRepeatClock`; prazo no primeiro dia da regra depois do prazo, nunca antes de hoje, `scheduledTask`). Assim a série e os lembretes seguem todo dia mesmo com a tarefa esquecida; a esquecida fica aberta e atrasada.
-- Só a última tarefa aberta da série (sem próxima) gera a seguinte. Tarefa sem prazo só repete ao concluir.
+- Tarefa repetida concluída: a próxima nasce com o mesmo texto, local, responsável, prioridade e lembretes, e o mesmo horário, no próximo dia da regra depois do prazo ou de hoje, o que for mais tarde (`nextTask`). O lembrete "antes" acompanha o prazo; o "fixo" anda os mesmos dias; anexos não passam. A concluída fica no histórico.
+- Tarefa repetida que ninguém concluiu: quando o dia do prazo acaba (0h no fuso do gestor), a mesma tarefa rola para o próximo dia da regra, no mesmo horário (`TaskRepeatSchedule`, relógio de 1 minuto em `TaskRepeatClock`, `rolledDue`). Não nasce outra: continua um registro só, para a lista não acumular a mesma tarefa atrasada. Se a API ficou parada, o prazo vai para o primeiro dia da regra a partir de hoje, nunca para um dia já vencido.
+- Ao rolar, o lembrete "antes" acompanha o prazo novo, o "fixo" anda os mesmos dias e o "Adiar 1 h" se apaga. A situação (aberta ou em andamento) fica como estava.
+- O dia que passou sem conclusão não fica registrado: a tarefa só muda de prazo. Durante o dia do prazo, depois do horário, ela aparece atrasada até a 0h.
+- Só rola a última tarefa aberta da série (sem próxima) e com prazo. Tarefa sem prazo só repete ao concluir. Série que passou da data final ("até") não rola e fica atrasada.
+- A troca de prazo só vale se o prazo ainda é o que o relógio leu; quem concluiu ou mudou o prazo no meio da volta ganha.
 - A Agenda mostra apagadas as vezes futuras só da última da série; a que já tem a próxima (`repeatHasNext` no checklist) não projeta, para a mesma vez não aparecer duas (`repeatGhosts` no web).
-- Reabrir a concluída apaga a próxima que ninguém começou, só se o dia do prazo ainda não chegou; do dia do prazo em diante ela fica, porque o relógio a recriaria (`TaskRepeats.afterSave`, `keepsNextOnReopen`).
-- `repeatOfId @unique` impede duas próximas por conclusões simultâneas ou pelo relógio e a conclusão ao mesmo tempo.
+- Reabrir a concluída (o "Desfazer") apaga a próxima que ninguém começou (`TaskRepeats.afterSave`).
+- `repeatOfId @unique` impede duas próximas por conclusões simultâneas.
 
 ### Lembretes, anexos e exclusão
 - Tarefa que vira prioridade alta e não tem lembrete ganha "1 h antes" (`priorityReminders`). Ver [Lembretes e avisos](lembretes-e-avisos.md).

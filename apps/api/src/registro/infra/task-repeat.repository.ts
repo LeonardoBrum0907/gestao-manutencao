@@ -5,7 +5,7 @@ import { DomainError } from "../../kernel/domain-error";
 import { reminderWrite } from "../../lembrete/domain/reminder-input";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { RepeatCandidate, SeriesTail, TaskRepeatStore } from "../application/task-repeat-ports";
-import type { NextTask, RepeatSource } from "../domain/task-repeat-next";
+import type { NextTask, RepeatSource, RolledDue } from "../domain/task-repeat-next";
 
 const candidateSelect = {
   type: true,
@@ -49,6 +49,14 @@ function repeatSource(row: CandidateRow, repeat: TaskRepeat): RepeatSource {
   };
 }
 
+// O lembrete de data e hora fixa anda os mesmos dias que o prazo andou, como na próxima que nasce ao concluir.
+async function shiftFixedReminders(tx: Prisma.TransactionClient, recordId: string, shiftMs: number): Promise<void> {
+  const fixed = await tx.taskReminder.findMany({ where: { recordId, kind: "at", at: { not: null } }, select: { id: true, at: true } });
+  for (const reminder of fixed) {
+    if (reminder.at) await tx.taskReminder.update({ where: { id: reminder.id }, data: { at: new Date(reminder.at.getTime() + shiftMs) } });
+  }
+}
+
 function isUniqueClash(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
@@ -77,6 +85,18 @@ export class TaskRepeatRepository implements TaskRepeatStore {
     return rows.flatMap((row): SeriesTail[] => {
       const repeat = readTaskRepeat(row.repeat);
       return repeat ? [{ id: row.id, source: repeatSource(row, repeat) }] : [];
+    });
+  }
+
+  // O prazo no where é a trava: se alguém concluiu ou mudou o prazo no meio da volta, nada muda.
+  async rollDue(id: string, due: RolledDue): Promise<boolean> {
+    const shiftMs = due.to.getTime() - due.from.getTime();
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.record.updateMany({ where: { id, dueAt: due.from, status: { not: "done" } }, data: { dueAt: due.to } });
+      if (moved.count === 0) return false;
+      await shiftFixedReminders(tx, id, shiftMs);
+      await tx.taskReminder.updateMany({ where: { recordId: id }, data: { snoozedUntil: null } });
+      return true;
     });
   }
 

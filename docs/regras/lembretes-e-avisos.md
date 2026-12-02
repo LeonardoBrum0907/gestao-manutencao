@@ -14,7 +14,7 @@ Lembretes de tarefa disparados por Web Push, e a inscrição dos aparelhos que r
 - Só tarefa tem lembrete, até 5 por tarefa (`MAX_REMINDERS_PER_TASK`). Tipos: `at` (data e hora fixa) e `before` (minutos antes do prazo).
 - Prazo sem horário: o `before` toca às 7h do dia ou da véspera. `before` sem prazo não toca.
 - O relógio confere a cada 1 minuto (`TICK_MS`).
-- Tarefa que se repete: cada vez da série é uma tarefa com os próprios lembretes, criada à 0h do dia do prazo da anterior (ver [Registro](registro.md)). Por isso o "antes" de até 1 dia toca em toda vez da série; mais que isso pode cair antes de a vez nascer *(inferido)*.
+- Tarefa que se repete e ninguém conclui rola à 0h para o próximo dia (ver [Registro](registro.md)); como o prazo mudou, o lembrete toca de novo na hora nova. Só toca se a hora nova cair depois dessa 0h: "1 dia antes" numa tarefa de todo dia, ou "1 h antes" de um prazo à 0h30, não tocam depois de rolar *(inferido)*.
 - Toca uma vez por hora-alvo (`sentFor`); se o prazo mudar depois do toque, toca de novo na hora nova.
 - Não toca o que já tinha passado quando o lembrete foi criado (folga de 1 min) nem o que passou há mais de 3 h, por exemplo com a API parada (`dueFireAt`, `LATE_REMINDER_LIMIT_MS`).
 - "Adiar 1 h" empurra o toque 1 h (`SNOOZE_MS`). Botões da notificação: Concluir e Adiar 1 h.

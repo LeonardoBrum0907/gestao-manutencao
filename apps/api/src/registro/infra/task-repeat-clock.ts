@@ -5,8 +5,9 @@ const TICK_MS = 60 * 1000;
 
 /**
  * Relógio das tarefas que se repetem: confere a cada minuto, dentro da API, como o relógio dos lembretes
- * (ReminderClock). A próxima nasce à 0h do dia do prazo, antes do lembrete dela. Uma volta não começa enquanto a
- * anterior roda; com mais de uma instância, repeatOfId único impede duas próximas (ADR 0010).
+ * (ReminderClock). À 0h, a tarefa da série que ninguém concluiu rola para o próximo dia, antes do lembrete dele.
+ * Uma volta não começa enquanto a anterior roda; a troca de prazo só vale se o prazo ainda é o lido, então duas
+ * instâncias não rolam a mesma tarefa duas vezes (ADR 0010).
  */
 @Injectable()
 export class TaskRepeatClock implements OnModuleInit, OnModuleDestroy {
@@ -27,8 +28,8 @@ export class TaskRepeatClock implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      const created = await this.schedule.advance(new Date());
-      if (created > 0) console.log(JSON.stringify({ event: "task_repeats_created", created }));
+      const rolled = await this.schedule.advance(new Date());
+      if (rolled > 0) console.log(JSON.stringify({ event: "task_repeats_rolled", rolled }));
     } catch (error) {
       console.warn(JSON.stringify({ event: "task_repeats_failed", message: error instanceof Error ? error.message : String(error) }));
     } finally {

@@ -1,4 +1,4 @@
-// Tarefa que se repete: a próxima nasce ao concluir ou, se ninguém concluiu, quando chega o dia do prazo.
+// Tarefa que se repete: ao concluir, nasce a próxima; se ninguém concluiu, a mesma tarefa rola para o próximo dia.
 // A API usa estas regras para achar o prazo da próxima; a tela, para escrever o rótulo e mostrar as próximas
 // datas na Agenda. Os dias são "AAAA-MM-DD" no fuso do gestor; dia da semana 0 = domingo … 6 = sábado.
 
@@ -107,12 +107,11 @@ export function nextRepeatDay(rule: TaskRepeat, dueDay: string | null, today: st
 }
 
 /**
- * Dia da próxima quando ela nasce pelo relógio da série, sem esperar a conclusão: o primeiro dia da regra depois
- * do prazo, mas nunca antes de hoje (tarefa esquecida ou API parada não cria vezes já vencidas). Nulo quando a
- * série terminou.
- * @example scheduledRepeatDay({ every: "day" }, "2026-11-30", "2026-12-02") // "2026-12-02"
+ * Dia para onde rola a tarefa que ninguém concluiu: o primeiro dia da regra depois do prazo, mas nunca antes de
+ * hoje (API parada não leva o prazo para um dia já vencido). Nulo quando a série terminou.
+ * @example rolledRepeatDay({ every: "day" }, "2026-11-30", "2026-12-02") // "2026-12-02"
  */
-export function scheduledRepeatDay(rule: TaskRepeat, dueDay: string, today: string): string | null {
+export function rolledRepeatDay(rule: TaskRepeat, dueDay: string, today: string): string | null {
   return repeatDayAfter(rule, dueDay < today ? plusDays(today, -1) : dueDay);
 }
 
