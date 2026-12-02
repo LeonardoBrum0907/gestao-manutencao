@@ -7,3 +7,6 @@ coverage
 .DS_Store
 backup-local
 .env.demo
+
+# Configuração local do Obsidian (o cofre é a pasta docs/)
+docs/.obsidian/
