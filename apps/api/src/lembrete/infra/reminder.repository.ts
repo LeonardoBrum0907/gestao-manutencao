@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import type { TaskReminder } from "@prisma/client";
-import { isReminderKind, type ReminderKind, type TaskReminderDto } from "@manutencao/shared";
+import { isReminderKind, readTaskRepeat, type ReminderKind, type TaskReminderDto } from "@manutencao/shared";
 import { DomainError } from "../../kernel/domain-error";
 import { PrismaService } from "../../prisma/prisma.service";
-import type { ReminderStore } from "../application/reminder-ports";
+import type { ReminderRecord, ReminderStore } from "../application/reminder-ports";
 import type { ReminderWrite } from "../domain/reminder-input";
 import type { ReminderCandidate } from "../domain/reminder-schedule";
 
@@ -31,9 +31,13 @@ const candidateInclude = { record: { select: { id: true, body: true, dueAt: true
 export class ReminderRepository implements ReminderStore {
   constructor(private readonly prisma: PrismaService) {}
 
-  async task(recordId: string) {
-    const row = await this.prisma.record.findUnique({ where: { id: recordId }, select: { type: true, _count: { select: { reminders: true } } } });
-    return row ? { type: row.type, reminders: row._count.reminders } : null;
+  async task(recordId: string): Promise<ReminderRecord | null> {
+    const row = await this.prisma.record.findUnique({
+      where: { id: recordId },
+      select: { type: true, dueAt: true, dueHasTime: true, repeat: true, _count: { select: { reminders: true } } },
+    });
+    if (!row) return null;
+    return { type: row.type, reminders: row._count.reminders, dueAt: row.dueAt, dueHasTime: row.dueHasTime, repeat: readTaskRepeat(row.repeat) };
   }
 
   async list(recordId: string): Promise<TaskReminderDto[]> {

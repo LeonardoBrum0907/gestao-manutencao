@@ -4,8 +4,8 @@ import { isRecordPriority, isRecordStatus, isRecordType, isReminderKind, readTas
 import { DomainError } from "../../kernel/domain-error";
 import { reminderWrite } from "../../lembrete/domain/reminder-input";
 import { PrismaService } from "../../prisma/prisma.service";
-import type { RepeatCandidate, TaskRepeatStore } from "../application/task-repeat-ports";
-import type { NextTask, RepeatSource } from "../domain/task-repeat-next";
+import type { RepeatCandidate, SeriesTail, TaskRepeatStore } from "../application/task-repeat-ports";
+import type { NextTask, RepeatSource, RolledDue } from "../domain/task-repeat-next";
 
 const candidateSelect = {
   type: true,
@@ -49,6 +49,14 @@ function repeatSource(row: CandidateRow, repeat: TaskRepeat): RepeatSource {
   };
 }
 
+// O lembrete de data e hora fixa anda os mesmos dias que o prazo andou, como na próxima que nasce ao concluir.
+async function shiftFixedReminders(tx: Prisma.TransactionClient, recordId: string, shiftMs: number): Promise<void> {
+  const fixed = await tx.taskReminder.findMany({ where: { recordId, kind: "at", at: { not: null } }, select: { id: true, at: true } });
+  for (const reminder of fixed) {
+    if (reminder.at) await tx.taskReminder.update({ where: { id: reminder.id }, data: { at: new Date(reminder.at.getTime() + shiftMs) } });
+  }
+}
+
 function isUniqueClash(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
@@ -66,6 +74,30 @@ export class TaskRepeatRepository implements TaskRepeatStore {
     }
     const repeat = readTaskRepeat(row.repeat);
     return { type: row.type, status: row.status, hasNext: row.repeatNext !== null, source: repeat ? repeatSource(row, repeat) : null };
+  }
+
+  // A última de cada série é a que ainda não tem próxima (repeatNext vazio); concluída fica com a conclusão.
+  async seriesTails(dueBefore: Date): Promise<SeriesTail[]> {
+    const rows = await this.prisma.record.findMany({
+      where: { type: "task", status: { in: ["open", "in_progress"] }, repeat: { not: Prisma.AnyNull }, dueAt: { lt: dueBefore }, repeatNext: { is: null } },
+      select: { id: true, ...candidateSelect },
+    });
+    return rows.flatMap((row): SeriesTail[] => {
+      const repeat = readTaskRepeat(row.repeat);
+      return repeat ? [{ id: row.id, source: repeatSource(row, repeat) }] : [];
+    });
+  }
+
+  // O prazo no where é a trava: se alguém concluiu ou mudou o prazo no meio da volta, nada muda.
+  async rollDue(id: string, due: RolledDue): Promise<boolean> {
+    const shiftMs = due.to.getTime() - due.from.getTime();
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.record.updateMany({ where: { id, dueAt: due.from, status: { not: "done" } }, data: { dueAt: due.to } });
+      if (moved.count === 0) return false;
+      await shiftFixedReminders(tx, id, shiftMs);
+      await tx.taskReminder.updateMany({ where: { recordId: id }, data: { snoozedUntil: null } });
+      return true;
+    });
   }
 
   // repeatOfId é único: duas conclusões ao mesmo tempo gravam só uma próxima; a outra cai aqui e vira nulo.

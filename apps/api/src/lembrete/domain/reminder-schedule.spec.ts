@@ -41,4 +41,12 @@ describe("lembrete: relógio", () => {
   it("antes do prazo sem prazo não toca", () => {
     assert.equal(dueFireAt({ ...hourBefore, task: { ...hourBefore.task, dueAt: null } }, new Date("2026-10-15T17:00:00.000Z")), null);
   });
+  // Lembrete criado depois da hora de hoje numa tarefa que se repete (PR #169): hoje fica quieto; depois que a
+  // tarefa rola à 0h o prazo anda um dia e ele toca no horário novo.
+  it("lembrete criado depois da hora de hoje só toca depois que a tarefa rola", () => {
+    const created = { ...hourBefore, createdAt: new Date("2026-10-15T20:00:00.000Z") };
+    assert.equal(dueFireAt(created, new Date("2026-10-15T20:01:00.000Z")), null);
+    const rolled = { ...created, task: { ...created.task, dueAt: new Date("2026-10-16T17:30:00.000Z") } };
+    assert.equal(dueFireAt(rolled, new Date("2026-10-16T16:30:30.000Z"))?.toISOString(), "2026-10-16T16:30:00.000Z");
+  });
 });

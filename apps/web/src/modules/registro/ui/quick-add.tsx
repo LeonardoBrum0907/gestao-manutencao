@@ -64,7 +64,7 @@ export function QuickAddCard({ id, label, placeholder, pending, chips, onAdd, on
 
 /**
  * "+ Adicionar …" no rodapé do grupo: abre o cartão de adicionar.
- * Ex.: `<AddRow label="Adicionar tarefa" placeholder="Nome da tarefa" id="nova-tarefa-hoje" pending={false} chips={<DueChip … />} onAdd={add} />`
+ * Ex.: `<AddRow label="Adicionar tarefa" placeholder="Nome da tarefa" id="nova-tarefa-hoje" pending={false} chips={<WhenChip … />} onAdd={add} />`
  */
 export function AddRow(props: Omit<QuickAddCardProps, "onCancel">) {
   const [open, setOpen] = useState(false);

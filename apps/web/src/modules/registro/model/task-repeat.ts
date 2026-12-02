@@ -79,15 +79,16 @@ export function repeatPatch(record: Pick<RecordDto, "dueAt" | "dueHasTime">, rep
 export type RepeatGhost = { item: BoardItemDto; day: string };
 
 /**
- * As próximas vezes das tarefas abertas que se repetem, nos dias mostrados. Começam depois do prazo, ou de hoje
- * se a tarefa está atrasada, que é onde a próxima nasce ao concluir (nextRepeatDay no shared).
+ * As próximas vezes das tarefas abertas que se repetem e ainda não têm a próxima, nos dias mostrados. Começam
+ * depois do prazo, ou de hoje se a tarefa está atrasada, que é onde a próxima nasce ao concluir (nextRepeatDay no shared).
  * @example repeatGhosts(board.items, agendaWeek(today), today)["2026-11-09"] // [{ item: t1, day: "2026-11-09" }]
  */
 export function repeatGhosts(items: readonly BoardItemDto[], days: readonly string[], today: string): Record<string, RepeatGhost[]> {
   const ghosts: Record<string, RepeatGhost[]> = {};
   if (days.length === 0) return ghosts;
   for (const item of items) {
-    if (item.status === "done" || !item.repeat || !item.dueAt) continue;
+    // Com a próxima já criada, ela mesma aparece na Agenda e projeta as seguintes.
+    if (item.status === "done" || item.repeatHasNext || !item.repeat || !item.dueAt) continue;
     const after = dueDay(item.dueAt) > today ? dueDay(item.dueAt) : today;
     for (const day of repeatDaysBetween(item.repeat, after, days[0], days[days.length - 1])) (ghosts[day] ??= []).push({ item, day });
   }

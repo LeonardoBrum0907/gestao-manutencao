@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { nextRepeatDay, readTaskRepeat, repeatDayAfter, repeatDaysBetween, repeatFallsOn, taskRepeatLabel, type TaskRepeat } from "./task-repeat";
+import { nextRepeatDay, readTaskRepeat, repeatDayAfter, repeatDaysBetween, repeatFallsOn, rolledRepeatDay, taskRepeatLabel, type TaskRepeat } from "./task-repeat";
 
 // 2026-11-02 é segunda-feira.
 const mondays: TaskRepeat = { every: "week", interval: 1, weekdays: [1], since: "2026-11-02" };
@@ -67,6 +67,23 @@ describe("repetição: prazo da próxima ao concluir", () => {
 
   it("sem prazo conta a partir de hoje", () => {
     assert.equal(nextRepeatDay({ every: "day" }, null, "2026-11-04"), "2026-11-05");
+  });
+});
+
+describe("repetição: para onde rola a tarefa que ninguém concluiu", () => {
+  it("no dia seguinte ao prazo vai para o próximo dia da regra", () => {
+    assert.equal(rolledRepeatDay({ every: "day" }, "2026-12-03", "2026-12-04"), "2026-12-04");
+    assert.equal(rolledRepeatDay(mondays, "2026-11-02", "2026-11-03"), "2026-11-09");
+  });
+
+  // API parada por dias: o prazo vai para hoje, não para um dia já vencido.
+  it("prazo que passou há dias vai para o primeiro dia da regra a partir de hoje", () => {
+    assert.equal(rolledRepeatDay({ every: "day" }, "2026-11-30", "2026-12-02"), "2026-12-02");
+    assert.equal(rolledRepeatDay(mondays, "2026-10-26", "2026-11-04"), "2026-11-09");
+  });
+
+  it("série que terminou não dá dia", () => {
+    assert.equal(rolledRepeatDay({ every: "day", until: "2026-12-03" }, "2026-12-03", "2026-12-03"), null);
   });
 });
 

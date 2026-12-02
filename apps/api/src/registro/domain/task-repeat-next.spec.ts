@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { nextTask, type RepeatSource } from "./task-repeat-next";
+import { nextTask, rolledDue, seriesRollCutoff, type RepeatSource } from "./task-repeat-next";
 
 // Segunda 02/11/2026 às 9h de Brasília (12h UTC).
 const mondayNine = new Date("2026-11-02T12:00:00.000Z");
@@ -66,5 +66,25 @@ describe("tarefa que se repete: a próxima", () => {
   it("depois do \"até\" da regra não nasce mais nenhuma", () => {
     const repeat = { every: "week" as const, interval: 1, weekdays: [1], since: "2026-11-02", until: "2026-11-08" };
     assert.equal(nextTask(source({ repeat }), new Date("2026-11-02T15:00:00.000Z")), null);
+  });
+});
+
+describe("tarefa que se repete: a esquecida rola para o próximo dia", () => {
+  it("o corte é a 0h de hoje em Brasília", () => {
+    // Sexta 04/12 à 0h01 em Brasília: o corte é sexta à 0h (3h UTC).
+    assert.equal(seriesRollCutoff(new Date("2026-12-04T03:01:00.000Z")).toISOString(), "2026-12-04T03:00:00.000Z");
+    // Quinta 03/12 às 23h em Brasília (já sexta em UTC): o corte ainda é quinta à 0h.
+    assert.equal(seriesRollCutoff(new Date("2026-12-04T02:00:00.000Z")).toISOString(), "2026-12-03T03:00:00.000Z");
+  });
+
+  it("vai para o próximo dia da regra, no mesmo horário", () => {
+    // Segunda 02/11 às 9h, toda semana; na terça 03/11 à 0h01 ela vai para segunda 09/11 às 9h.
+    const due = rolledDue(source(), new Date("2026-11-03T03:01:00.000Z"))!;
+    assert.equal(due.from.toISOString(), "2026-11-02T12:00:00.000Z");
+    assert.equal(due.to.toISOString(), "2026-11-09T12:00:00.000Z");
+  });
+
+  it("sem prazo não rola", () => {
+    assert.equal(rolledDue(source({ dueAt: null, dueHasTime: false }), mondayNine), null);
   });
 });

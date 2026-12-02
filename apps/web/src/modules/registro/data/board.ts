@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { BoardChangeDto, BoardDto, FeedbackTone, RecordDto, RecordPriority } from "@manutencao/shared";
 import { api } from "../../../app/http";
-import { dueAtOf } from "../model/board";
-import type { ProblemSheetBody, TaskSheetBody } from "./records";
+import type { WhenDraft } from "../model/when";
+import type { ProblemSheetBody } from "./records";
+import { applyNewTaskWhen } from "./when";
 
 // Os checklists de Registros vêm inteiros (abertos + concluídos recentes): são dezenas, não milhares.
 export function useTaskBoard() {
@@ -37,30 +38,13 @@ function capture(input: { type: "task" | "problem" | "feedback"; body: string; m
   });
 }
 
-export type NewTask = { body: string; day: string | null; priority: RecordPriority | null };
+export type NewTask = { body: string; when: WhenDraft; priority: RecordPriority | null };
 
-// Tarefa nova já com o prazo e a prioridade do cartão de adicionar (o prazo vem do grupo, se não mudou).
+// Tarefa nova já com o Quando (prazo, repetição, lembretes) e a prioridade do cartão de adicionar.
 export function useAddTask() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ body, day, priority }: NewTask) => {
-      const record = await capture({ type: "task", body });
-      if (!day && !priority) return record;
-      const sheet: TaskSheetBody = {
-        body: record.body,
-        occurredAt: record.occurredAt,
-        status: "open",
-        memberId: null,
-        factoryId: null,
-        tag: null,
-        line: null,
-        priority,
-        dueAt: day ? dueAtOf(day) : null,
-        dueHasTime: false,
-        notes: null,
-      };
-      return api<RecordDto>(`/api/records/${record.id}`, { method: "PATCH", body: JSON.stringify(sheet) });
-    },
+    mutationFn: async ({ body, when, priority }: NewTask) => applyNewTaskWhen(await capture({ type: "task", body }), when, priority),
     onSettled: () => refreshRecords(client),
   });
 }

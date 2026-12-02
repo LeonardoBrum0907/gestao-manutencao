@@ -463,6 +463,8 @@ export type BoardItemDto = Pick<RecordDto, "id" | "type" | "body" | "status" | "
   group: BoardGroup;
   // Quando foi concluída: o Meu Dia mostra só as concluídas hoje.
   completedAt: string | null;
+  // A série já tem a próxima tarefa (concluída ou pelo relógio da série): a Agenda não projeta apagadas desta.
+  repeatHasNext: boolean;
 };
 
 export type BoardDto = {
@@ -842,6 +844,7 @@ export * from "./tech-docs";
 export * from "./machine-parts";
 export * from "./push";
 export * from "./reminder";
+export * from "./reminder-fit";
 export * from "./task-repeat";
 export * from "./rp-public";
 export * from "./rp-whatsapp";
