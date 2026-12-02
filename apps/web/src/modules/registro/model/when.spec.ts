@@ -11,11 +11,28 @@ const saved = (id: string, minutesBefore: number): TaskReminderDto => ({ id, rec
 const daily = { dueAt: "2026-12-02T17:30:00.000Z", dueHasTime: true, repeat: { every: "day" as const } };
 
 describe("bloco Quando", () => {
-  it("resume dia, horário, repetição e lembrete numa linha", () => {
+  it("resume prazo, repetição e lembrete numa frase descritiva", () => {
+    const noon = new Date("2026-12-02T15:00:00.000Z");
     const draft = { day: today, clock: "14:30", repeat: { every: "day" as const }, reminders: [fifteen] };
-    assert.equal(whenSummary(draft, today), "Hoje, 14:30 · Todo dia · 15 min antes");
-    assert.equal(whenSummary(emptyWhen(null), today), "Sem data");
-    assert.equal(whenSummary({ ...emptyWhen("2026-12-03"), reminders: [fifteen, thirty] }, today), "Amanhã · 2 lembretes");
+    assert.equal(whenSummary(draft, today, noon), "Hoje às 14:30 · Repete todo dia · Lembrete 15 min antes");
+    assert.equal(whenSummary(emptyWhen(null), today, noon), "Sem data");
+    assert.equal(whenSummary({ ...emptyWhen("2026-12-03"), reminders: [fifteen, thirty] }, today, noon), "Amanhã · 2 lembretes");
+    assert.equal(whenSummary({ ...emptyWhen(today), clock: "14:30" }, today, noon), "Hoje às 14:30");
+  });
+
+  it("diz a repetição por extenso", () => {
+    const noon = new Date("2026-12-02T15:00:00.000Z");
+    const monday = { every: "week" as const, interval: 1, weekdays: [1], since: "2026-12-07" };
+    assert.equal(whenSummary({ ...emptyWhen("2026-12-07"), repeat: monday }, today, noon), "07 dez · Repete toda segunda");
+    assert.equal(whenSummary({ ...emptyWhen("2026-12-05"), repeat: { every: "month", dayOfMonth: 5 } }, today, noon), "05 dez · Repete todo dia 5 do mês");
+    assert.equal(whenSummary({ ...emptyWhen(today), repeat: { every: "workday" } }, today, noon), "Hoje · Repete em dias úteis (seg a sex)");
+  });
+
+  it("depois que o prazo de hoje passou, mostra a próxima vez", () => {
+    const fivePm = new Date("2026-12-02T20:00:00.000Z");
+    const draft = { day: today, clock: "14:30", repeat: { every: "day" as const }, reminders: [] };
+    assert.equal(whenSummary(draft, today, fivePm), "Hoje às 14:30 · Repete todo dia · Próxima: amanhã às 14:30");
+    assert.equal(whenSummary({ ...draft, repeat: null }, today, fivePm), "Hoje às 14:30");
   });
 
   it("prazo só com dia vai ao meio-dia; com horário, na hora", () => {

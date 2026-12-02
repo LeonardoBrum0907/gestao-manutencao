@@ -1,4 +1,4 @@
-import { beforeLabel, taskRepeatLabel, type ReminderRule, type ReminderTask, type TaskReminderBody, type TaskReminderDto, type TaskRepeat } from "@manutencao/shared";
+import { beforeLabel, repeatDayAfter, taskRepeatLabel, type ReminderRule, type ReminderTask, type TaskReminderBody, type TaskReminderDto, type TaskRepeat } from "@manutencao/shared";
 import { dayLabel, dueDay } from "./board";
 import { dueAtWithClock, dueClockOf, type DueValue } from "./due-time";
 import { sameReminderRule } from "./reminder-presets";
@@ -87,10 +87,25 @@ export function draftAsSaved(draft: WhenDraft): TaskReminderDto[] {
   return draft.reminders.map((body, index) => ({ id: `rascunho-${index}`, recordId: "", ...ruleOf(body), snoozedUntil: null, createdAt: "" }));
 }
 
-function dayText(draft: WhenDraft, today: string): string | null {
-  if (!draft.day) return null;
-  const day = dayLabel(draft.day, today);
-  return draft.clock ? `${day}, ${draft.clock}` : day;
+function dayText(day: string, clock: string, today: string): string {
+  const label = dayLabel(day, today);
+  return clock ? `${label} às ${clock}` : label;
+}
+
+// "Repete todo dia", "Repete toda segunda", "Repete em dias úteis (seg a sex)": diz o que é, não só a regra.
+function repeatText(repeat: TaskRepeat): string {
+  if (repeat.every === "workday") return "Repete em dias úteis (seg a sex)";
+  const label = taskRepeatLabel(repeat);
+  return `Repete ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
+// Depois que o prazo desta vez passou (a tarefa só rola à 0h), diz quando é a próxima.
+function nextText(draft: WhenDraft, today: string, now: Date): string | null {
+  if (!draft.repeat || !draft.day) return null;
+  const due = whenDue(draft).dueAt;
+  const passed = draft.clock ? due !== null && new Date(due) < now : draft.day < today;
+  const next = passed ? repeatDayAfter(draft.repeat, draft.day) : null;
+  return next ? `Próxima: ${dayText(next, draft.clock, today).toLowerCase()}` : null;
 }
 
 function reminderSummary(draft: WhenDraft, today: string): string | null {
@@ -98,16 +113,22 @@ function reminderSummary(draft: WhenDraft, today: string): string | null {
   if (draft.reminders.length > 1) return `${draft.reminders.length} lembretes`;
   const [only] = draft.reminders;
   if (only.kind === "at") return `Lembrete ${fireShortText(new Date(only.at), today).toLowerCase()}`;
-  return beforeLabel(only.minutesBefore, draft.day === null || draft.clock !== "");
+  const rule = beforeLabel(only.minutesBefore, draft.day === null || draft.clock !== "");
+  return `Lembrete ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`;
 }
 
 /**
- * A linha do Quando: dia e horário, repetição e lembrete, ou "Sem data".
- * @example whenSummary({ day: "2026-12-02", clock: "14:30", repeat: { every: "day" }, reminders: [quinzeAntes] }, "2026-12-02") // "Hoje, 14:30 · Todo dia · 15 min antes"
+ * A linha do Quando, descritiva (pedido do Léo no PR #169): prazo, repetição, próxima vez se a de hoje já passou e
+ * lembrete; ou "Sem data".
+ * @example whenSummary({ day: "2026-12-02", clock: "14:30", repeat: { every: "day" }, reminders: [quinzeAntes] }, "2026-12-02", meioDia) // "Hoje às 14:30 · Repete todo dia · Lembrete 15 min antes"
  */
-export function whenSummary(draft: WhenDraft, today: string): string {
-  const repeat = draft.repeat ? taskRepeatLabel(draft.repeat) : null;
-  const parts = [dayText(draft, today) ?? "Sem data", repeat, reminderSummary(draft, today)];
+export function whenSummary(draft: WhenDraft, today: string, now: Date = new Date()): string {
+  const parts = [
+    draft.day ? dayText(draft.day, draft.clock, today) : "Sem data",
+    draft.repeat ? repeatText(draft.repeat) : null,
+    nextText(draft, today, now),
+    reminderSummary(draft, today),
+  ];
   return parts.filter((part): part is string => part !== null).join(" · ");
 }
 
