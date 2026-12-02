@@ -8,12 +8,10 @@ import { useBoardChange } from "../data/board";
 import { fromLocalInput, recordKindName, recordShortName, recordStatusLabel, toLocalInput } from "../model/record";
 import { retypeBlock } from "../model/record-sheet";
 import { Chip, MemberChip, PlaceChips, PlainChipsArea, PriorityChip, ToneChip, TypeChip, noPlace, type PlaceValue } from "./chips";
-import { DueRow } from "./due-row";
 import { InlineText } from "./record-main";
-import { ReminderRow } from "./reminder-row";
-import { RepeatRow } from "./repeat-row";
 import { useRecordSave } from "./record-save";
 import { recordNoteText, recordValueText } from "./record-text";
+import { TaskWhenRow } from "./when-field";
 
 // Coluna lateral do modal do registro (como a do Todoist): cada campo grava assim que muda.
 
@@ -82,14 +80,8 @@ function TaskRows({ record }: { record: RecordDto }) {
   const save = useRecordSave(record);
   return (
     <>
-      <SideRow label="Prazo">
-        <DueRow record={record} onChange={(due) => save(due)} />
-      </SideRow>
-      <SideRow label="Repetir">
-        <RepeatRow record={record} onChange={(patch) => save(patch)} />
-      </SideRow>
-      <SideRow label="Lembretes">
-        <ReminderRow record={record} />
+      <SideRow label="Quando">
+        <TaskWhenRow record={record} />
       </SideRow>
       <SideRow label="Prioridade">
         <PriorityChip value={record.priority} onChange={(priority) => save({ priority })} />

@@ -8,9 +8,11 @@ import { changeOnBoard, refreshRecords, useAddTask, useBoardChange } from "../da
 import { dueLabel } from "../model/board";
 import { dueClockOf } from "../model/due-time";
 import { passToTodayChange } from "../model/my-day";
+import { emptyWhen } from "../model/when";
 import { InProgressChip, ringTone, useCompleting } from "./checklist";
-import { DueChip, PriorityChip } from "./chips";
+import { PriorityChip } from "./chips";
 import { AddRow } from "./quick-add";
+import { WhenChip } from "./when-field";
 
 // Peças da tarefa usadas no Meu Dia e na Agenda: prazo, prioridade, situação, concluir e adicionar.
 
@@ -109,7 +111,7 @@ export function useTaskToggle() {
 export function AddTask({ id, day: listDay, today, label = "Adicionar tarefa" }: { id: string; day: string | null; today: string; label?: string }) {
   const add = useAddTask();
   const toast = useToast();
-  const [day, setDay] = useState(listDay);
+  const [when, setWhen] = useState(() => emptyWhen(listDay));
   const [priority, setPriority] = useState<RecordPriority | null>(null);
   return (
     <AddRow
@@ -119,11 +121,11 @@ export function AddTask({ id, day: listDay, today, label = "Adicionar tarefa" }:
       pending={add.isPending}
       chips={
         <>
-          <DueChip day={day} today={today} onChange={setDay} />
+          <WhenChip when={when} today={today} onChange={setWhen} />
           <PriorityChip value={priority} onChange={setPriority} />
         </>
       }
-      onAdd={(body, clear) => add.mutate({ body, day, priority }, { onSuccess: clear, onError: (error) => toast({ text: errorMessage(error) }) })}
+      onAdd={(body, clear) => add.mutate({ body, when, priority }, { onSuccess: clear, onError: (error) => toast({ text: errorMessage(error) }) })}
     />
   );
 }

@@ -5,8 +5,10 @@ import { useToast } from "../../../design/ui/toast";
 import { useAddFeedback, useAddProblem, useAddTask } from "../data/board";
 import { useAddEntry } from "../data/entries";
 import { recordShortName } from "../model/record";
-import { DueChip, MemberChip, PlaceChips, PriorityChip, ToneChip, TypeChip, noPlace, type PlaceValue } from "./chips";
+import { emptyWhen, type WhenDraft } from "../model/when";
+import { MemberChip, PlaceChips, PriorityChip, ToneChip, TypeChip, noPlace, type PlaceValue } from "./chips";
 import { QuickAddCard } from "./quick-add";
+import { WhenChip } from "./when-field";
 
 const placeholders: Record<RecordType, string> = {
   entry: "Anote rápido; o tipo você define depois",
@@ -17,14 +19,14 @@ const placeholders: Record<RecordType, string> = {
 
 type InboxDraft = {
   type: RecordType;
-  day: string | null;
+  when: WhenDraft;
   priority: RecordPriority | null;
   place: PlaceValue;
   memberId: string;
   tone: FeedbackTone;
 };
 
-const emptyDraft: InboxDraft = { type: "entry", day: null, priority: null, place: noPlace, memberId: "", tone: "neutral" };
+const emptyDraft: InboxDraft = { type: "entry", when: emptyWhen(null), priority: null, place: noPlace, memberId: "", tone: "neutral" };
 
 function DraftChips({ draft, today, onChange }: { draft: InboxDraft; today: string; onChange: (patch: Partial<InboxDraft>) => void }) {
   return (
@@ -32,7 +34,7 @@ function DraftChips({ draft, today, onChange }: { draft: InboxDraft; today: stri
       <TypeChip value={draft.type} onChange={(type) => onChange({ type })} />
       {draft.type === "task" ? (
         <>
-          <DueChip day={draft.day} today={today} onChange={(day) => onChange({ day })} />
+          <WhenChip when={draft.when} today={today} onChange={(when) => onChange({ when })} />
           <PriorityChip value={draft.priority} onChange={(priority) => onChange({ priority })} />
         </>
       ) : null}
@@ -83,7 +85,7 @@ export function InboxAdd({
 
   function add(body: string, clear: () => void) {
     if (draft.type === "entry") return addEntry.mutate(body, done(clear));
-    if (draft.type === "task") return addTask.mutate({ body, day: draft.day, priority: draft.priority }, done(clear));
+    if (draft.type === "task") return addTask.mutate({ body, when: draft.when, priority: draft.priority }, done(clear));
     if (draft.type === "problem") {
       const { lineId, machineId, subassemblyId } = draft.place;
       const spot = { lineId: lineId || null, machineId: machineId || null, subassemblyId: subassemblyId || null };
