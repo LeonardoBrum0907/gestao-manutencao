@@ -65,7 +65,11 @@ function fixedDrafts(now: Date, today: string): PresetDraft[] {
   ];
 }
 
-function sameRule(saved: TaskReminderDto, body: TaskReminderBody, due: ReminderDue): boolean {
+/**
+ * Se o lembrete gravado (ou escolhido) é o mesmo do atalho. Prazo só com dia compara em dias.
+ * Ex.: `sameReminderRule({ kind: "before", at: null, minutesBefore: 60 }, { kind: "before", minutesBefore: 60 }, due)` → `true`
+ */
+export function sameReminderRule(saved: ReminderRule, body: TaskReminderBody, due: ReminderDue): boolean {
   if (body.kind === "at") return saved.kind === "at" && saved.at !== null && new Date(saved.at).getTime() === new Date(body.at).getTime();
   if (saved.kind !== "before" || saved.minutesBefore === null) return false;
   // Prazo só com dia conta em dias: 60 min antes e "no dia" tocam juntos às 7h.
@@ -87,7 +91,7 @@ export function reminderPresets(task: ReminderTask, saved: TaskReminderDto[], no
   return drafts.map((draft) => {
     const rule = bodyRule(draft.body);
     const fireAt = reminderFirstFire(rule, task, now) ?? now;
-    const savedId = saved.find((reminder) => sameRule(reminder, draft.body, task))?.id ?? null;
+    const savedId = saved.find((reminder) => sameReminderRule(reminder, draft.body, task))?.id ?? null;
     const misfit = savedId === null ? reminderMisfit(rule, task, now) : null;
     return { ...draft, fireAt, savedId, misfit, skipsToday: misfit === null && reminderSkipsCurrent(rule, task, now) };
   });
