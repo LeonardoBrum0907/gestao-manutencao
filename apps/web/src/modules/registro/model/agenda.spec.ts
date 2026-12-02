@@ -15,6 +15,7 @@ function task(id: string, partial: Partial<BoardItemDto>): BoardItemDto {
     occurredAt: "2026-10-01T12:00:00.000Z",
     group: "undated",
     completedAt: null,
+    repeatHasNext: false,
     ...partial,
   };
 }

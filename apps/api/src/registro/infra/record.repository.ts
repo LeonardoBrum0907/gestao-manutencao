@@ -249,6 +249,7 @@ const boardSelect = {
   updatedAt: true,
   completedAt: true,
   repeat: true,
+  repeatNext: { select: { id: true } },
 } as const;
 
 function openOrDoneSince(since: Date): Prisma.RecordWhereInput {
@@ -316,6 +317,7 @@ export class RecordRepository {
           group,
           completedAt: row.completedAt ? row.completedAt.toISOString() : null,
           repeat: readTaskRepeat(row.repeat),
+          repeatHasNext: row.repeatNext !== null,
         };
       }),
     };

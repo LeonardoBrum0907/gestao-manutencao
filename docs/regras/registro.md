@@ -42,6 +42,7 @@ Os registros do gestor (tarefa, observação, problema e entrada rápida), com c
 - Tarefa repetida: a próxima nasce com o mesmo texto, local, responsável, prioridade e lembretes, e o mesmo horário. O lembrete "antes" acompanha o prazo; o "fixo" anda os mesmos dias; anexos não passam.
 - Ela nasce no que vier primeiro: ao concluir a atual (`nextTask`, prazo no próximo dia da regra depois do prazo ou de hoje, o que for mais tarde) ou à 0h do dia do prazo, mesmo que ninguém conclua (`TaskRepeatSchedule`, relógio de 1 minuto em `TaskRepeatClock`; prazo no primeiro dia da regra depois do prazo, nunca antes de hoje, `scheduledTask`). Assim a série e os lembretes seguem todo dia mesmo com a tarefa esquecida; a esquecida fica aberta e atrasada.
 - Só a última tarefa aberta da série (sem próxima) gera a seguinte. Tarefa sem prazo só repete ao concluir.
+- A Agenda mostra apagadas as vezes futuras só da última da série; a que já tem a próxima (`repeatHasNext` no checklist) não projeta, para a mesma vez não aparecer duas (`repeatGhosts` no web).
 - Reabrir a concluída apaga a próxima que ninguém começou, só se o dia do prazo ainda não chegou; do dia do prazo em diante ela fica, porque o relógio a recriaria (`TaskRepeats.afterSave`, `keepsNextOnReopen`).
 - `repeatOfId @unique` impede duas próximas por conclusões simultâneas ou pelo relógio e a conclusão ao mesmo tempo.
 

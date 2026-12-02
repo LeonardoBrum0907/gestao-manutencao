@@ -20,6 +20,7 @@ function task(overrides: Partial<BoardItemDto>): BoardItemDto {
     repeat: mondays,
     group: "upcoming",
     completedAt: null,
+    repeatHasNext: false,
     ...overrides,
   };
 }
@@ -79,6 +80,15 @@ describe("repetir: próximas vezes na Agenda", () => {
     const ghosts = repeatGhosts([task({ dueAt: "2026-10-26T15:00:00.000Z", repeat: { every: "day" } })], week, "2026-11-02");
     assert.equal(ghosts["2026-11-02"], undefined);
     assert.equal(ghosts["2026-11-03"]?.length, 1);
+  });
+
+  // A próxima de verdade já existe (o relógio da série criou no dia do prazo): a apagada seria a mesma, repetida.
+  it("tarefa que já tem a próxima não mostra apagadas", () => {
+    const today = task({ dueAt: "2026-11-02T11:00:00.000Z", repeat: { every: "day" }, repeatHasNext: true });
+    const tomorrow = task({ id: "t2", dueAt: "2026-11-03T11:00:00.000Z", repeat: { every: "day" } });
+    const ghosts = repeatGhosts([today, tomorrow], week, "2026-11-02");
+    assert.equal(ghosts["2026-11-03"], undefined);
+    assert.deepEqual(ghosts["2026-11-04"]?.map((ghost) => ghost.item.id), ["t2"]);
   });
 
   it("concluída, sem regra ou sem prazo não aparece", () => {
