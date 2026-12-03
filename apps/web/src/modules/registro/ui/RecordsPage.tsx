@@ -19,6 +19,8 @@ import {
   type StatusScope,
 } from "../model/records-table";
 import { RecordModalHost } from "./RecordModal";
+import { recordSwipeSides, useHiddenRecords, useRecordComplete, useRecordSwipe } from "./record-swipe";
+import { SwipeRow } from "./swipe-row";
 import { useRecordLink, useRecordModal } from "./record-link";
 import { RECORD_COLUMNS, recordStacked } from "./records-table-columns";
 
@@ -60,6 +62,7 @@ function useRecordFilter() {
 
 function useRecordRows(): { rows: RecordRow[] | null; error: unknown } {
   const records = useAllRecords();
+  const hidden = useHiddenRecords();
   const lines = useLines();
   const machines = useMachines();
   const subassemblies = useSubassemblies();
@@ -73,7 +76,9 @@ function useRecordRows(): { rows: RecordRow[] | null; error: unknown } {
     subassemblies: new Map(subassemblies.data?.map((item) => [item.id, item.name])),
     members: new Map(members.data?.map((member) => [member.id, member.name])),
   };
-  return { rows: records.data.map((item) => withNames(item, names)), error: null };
+  // O registro excluído pelo gesto some na hora, antes de o servidor excluir (dá para desfazer).
+  const kept = records.data.filter((item) => !hidden.has(item.id));
+  return { rows: kept.map((item) => withNames(item, names)), error: null };
 }
 
 function countLine(count: number): string {
@@ -89,6 +94,7 @@ export function RecordsPage() {
   const linkOf = useRecordLink();
   const modal = useRecordModal();
   const navigate = useNavigate();
+  const swipe = useRecordSwipe<RecordRow>(useRecordComplete());
 
   const withoutType = rows ? filterRecords(rows, filter, true) : [];
   const shown = withoutType.filter((row) => !filter.type || row.type === filter.type).sort(defaultRecordOrder);
@@ -173,9 +179,15 @@ export function RecordsPage() {
             onOpen={open}
             selectedKey={modal.id}
             countLabel={countLine}
+            stackedWrap={(row, item) => (
+              <SwipeRow sides={recordSwipeSides(row)} onSwipe={(side) => swipe.onSwipe(row, side)}>
+                {item}
+              </SwipeRow>
+            )}
           />
         </>
       ) : null}
+      {swipe.dialog}
       <RecordModalHost />
     </div>
   );

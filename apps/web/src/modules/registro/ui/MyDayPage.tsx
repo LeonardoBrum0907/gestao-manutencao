@@ -11,6 +11,8 @@ import type { ChecklistColumn } from "./checklist-table";
 import { InboxAdd } from "./InboxAdd";
 import { RecordModalHost } from "./RecordModal";
 import { useRecordLink, type RecordLink } from "./record-link";
+import { SwipeRow } from "./swipe-row";
+import { recordSwipeSides, useHiddenRecords, useRecordSwipe } from "./record-swipe";
 import { AddTask, DueText, PassToToday, PriorityCell, TaskStatusCell, taskRing, useTaskToggle } from "./task-parts";
 
 const MY_DAY_COLUMNS: ChecklistColumn[] = [
@@ -54,10 +56,14 @@ export function MyDayPage() {
   const toast = useToast();
   const linkOf = useRecordLink();
   const { fading, toggle } = useTaskToggle();
+  const swipe = useRecordSwipe(toggle);
+  const hidden = useHiddenRecords();
 
   if (board.isError) return <Notice>{errorMessage(board.error)}</Notice>;
   if (!board.data) return <p className="text-sm text-muted">Carregando o seu dia…</p>;
-  const { today, items } = board.data;
+  const today = board.data.today;
+  // A tarefa excluída pelo gesto some na hora, antes de o servidor excluir (dá para desfazer).
+  const items = board.data.items.filter((item) => !hidden.has(item.id));
   const byId = new Map(items.map((item) => [item.id, item]));
   const parts = myDayGroups(items, today);
 
@@ -65,6 +71,16 @@ export function MyDayPage() {
     const item = byId.get(id);
     if (!item) return null;
     return <MyDayRow item={item} today={today} overdue={groupKey === "overdue"} checked={item.status === "done" || fading.has(id)} onToggle={() => toggle(item)} link={linkOf(item)} />;
+  }
+
+  function swipeRow(id: string, groupKey: string) {
+    const item = byId.get(id);
+    if (!item) return null;
+    return (
+      <SwipeRow sides={recordSwipeSides(item)} onSwipe={(side) => swipe.onSwipe(item, side)}>
+        {row(id, groupKey)}
+      </SwipeRow>
+    );
   }
 
   const groups: ChecklistGroup[] = [
@@ -90,7 +106,7 @@ export function MyDayPage() {
         frame={{ itemHeader: "Tarefa", columns: MY_DAY_COLUMNS, summary: countLine(parts) }}
         groups={groups}
         fading={fading}
-        renderRow={row}
+        renderRow={swipeRow}
         renderOverlay={row}
         onDrop={async ({ id, from, to, order }) => {
           const moved = from !== to && to === "today";
@@ -103,6 +119,7 @@ export function MyDayPage() {
           }
         }}
       />
+      {swipe.dialog}
       <RecordModalHost />
     </div>
   );
