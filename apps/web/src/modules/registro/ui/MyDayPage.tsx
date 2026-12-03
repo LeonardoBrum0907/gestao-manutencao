@@ -12,7 +12,7 @@ import { InboxAdd } from "./InboxAdd";
 import { RecordModalHost } from "./RecordModal";
 import { useRecordLink, type RecordLink } from "./record-link";
 import { SwipeRow } from "./swipe-row";
-import { taskSwipeSides, useHiddenTasks, useTaskSwipe } from "./task-swipe";
+import { recordSwipeSides, useHiddenRecords, useRecordSwipe } from "./record-swipe";
 import { AddTask, DueText, PassToToday, PriorityCell, TaskStatusCell, taskRing, useTaskToggle } from "./task-parts";
 
 const MY_DAY_COLUMNS: ChecklistColumn[] = [
@@ -56,8 +56,8 @@ export function MyDayPage() {
   const toast = useToast();
   const linkOf = useRecordLink();
   const { fading, toggle } = useTaskToggle();
-  const swipe = useTaskSwipe(toggle);
-  const hidden = useHiddenTasks();
+  const swipe = useRecordSwipe(toggle);
+  const hidden = useHiddenRecords();
 
   if (board.isError) return <Notice>{errorMessage(board.error)}</Notice>;
   if (!board.data) return <p className="text-sm text-muted">Carregando o seu dia…</p>;
@@ -77,7 +77,7 @@ export function MyDayPage() {
     const item = byId.get(id);
     if (!item) return null;
     return (
-      <SwipeRow sides={taskSwipeSides(item)} onSwipe={(side) => swipe.onSwipe(item, side)}>
+      <SwipeRow sides={recordSwipeSides(item)} onSwipe={(side) => swipe.onSwipe(item, side)}>
         {row(id, groupKey)}
       </SwipeRow>
     );

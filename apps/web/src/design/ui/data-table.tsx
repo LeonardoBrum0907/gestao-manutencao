@@ -42,6 +42,8 @@ export type DataTableProps<T> = {
   plain?: boolean;
   countLabel?: (count: number) => string;
   footer?: ReactNode;
+  // Embrulha a linha do celular (ex.: arrastar para o lado). Recebe a linha pronta e devolve a embrulhada.
+  stackedWrap?: (row: T, item: ReactNode) => ReactNode;
 };
 
 type Shared<T> = DataTableProps<T> & { groups: RowGroup<T>[]; sort: SortState | null; setSort: (sort: SortState) => void };
@@ -256,14 +258,19 @@ function DirectionButton({ sort, setSort }: { sort: SortState; setSort: (sort: S
 }
 
 function StackedItem<T>(props: Shared<T> & { row: T }) {
-  const { row, stacked, onOpen, menu, override, selectedKey, rowKey } = props;
+  const { row, stacked, onOpen, menu, override, selectedKey, rowKey, stackedWrap } = props;
   const custom = override?.(row);
   if (custom) return <li className="border-b border-line last:border-b-0">{custom}</li>;
   const view = stacked!(row);
-  return (
-    <li className={`flex items-center gap-2 border-b border-line pr-1.5 last:border-b-0 ${selectedKey === rowKey(row) ? "bg-accent-soft" : ""}`}>
+  const item = (
+    <div className="flex items-center gap-2 pr-1.5">
       <StackedBody view={view} onOpen={onOpen ? () => onOpen(row) : undefined} />
       {menu ? <RowMenu {...menu(row)} /> : null}
+    </div>
+  );
+  return (
+    <li className={`border-b border-line last:border-b-0 ${selectedKey === rowKey(row) ? "bg-accent-soft" : ""}`}>
+      {stackedWrap ? stackedWrap(row, item) : item}
     </li>
   );
 }

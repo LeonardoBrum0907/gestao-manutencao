@@ -14,7 +14,7 @@ import { RecordModalHost } from "./RecordModal";
 import { useRecordLink } from "./record-link";
 import { RepeatGhostList } from "./repeat-ghosts";
 import { SwipeRow } from "./swipe-row";
-import { taskSwipeSides, useHiddenTasks, useTaskSwipe } from "./task-swipe";
+import { recordSwipeSides, useHiddenRecords, useRecordSwipe } from "./record-swipe";
 import { repeatGhosts } from "../model/task-repeat";
 import { AddTask, DueText, PassToToday, RepeatMark, dueClock, taskRing, useTaskToggle } from "./task-parts";
 
@@ -79,8 +79,8 @@ function AgendaBoard({ today, items: allItems }: { today: string; items: BoardIt
   const toast = useToast();
   const linkOf = useRecordLink();
   const { fading, toggle } = useTaskToggle();
-  const swipe = useTaskSwipe(toggle);
-  const hidden = useHiddenTasks();
+  const swipe = useRecordSwipe(toggle);
+  const hidden = useHiddenRecords();
   // A tarefa excluída pelo gesto some na hora, antes de o servidor excluir (dá para desfazer).
   const items = allItems.filter((item) => !hidden.has(item.id));
   const days = agendaWeek(addDays(today, week * AGENDA_DAYS));
@@ -134,7 +134,7 @@ function AgendaBoard({ today, items: allItems }: { today: string; items: BoardIt
     const item = byId.get(id);
     if (!item) return null;
     return (
-      <SwipeRow sides={taskSwipeSides(item)} onSwipe={(side) => swipe.onSwipe(item, side)}>
+      <SwipeRow sides={recordSwipeSides(item)} onSwipe={(side) => swipe.onSwipe(item, side)}>
         {card(id, listKey)}
       </SwipeRow>
     );
