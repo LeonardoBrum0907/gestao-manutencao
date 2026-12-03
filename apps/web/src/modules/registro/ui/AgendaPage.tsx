@@ -13,6 +13,8 @@ import { useColumnsDnd, type ColumnDrop, type DndColumn } from "./columns-dnd";
 import { RecordModalHost } from "./RecordModal";
 import { useRecordLink } from "./record-link";
 import { RepeatGhostList } from "./repeat-ghosts";
+import { SwipeRow } from "./swipe-row";
+import { taskSwipeSides, useHiddenTasks, useTaskSwipe } from "./task-swipe";
 import { repeatGhosts } from "../model/task-repeat";
 import { AddTask, DueText, PassToToday, RepeatMark, dueClock, taskRing, useTaskToggle } from "./task-parts";
 
@@ -71,12 +73,16 @@ export function AgendaPage() {
   return <AgendaBoard today={board.data.today} items={board.data.items} />;
 }
 
-function AgendaBoard({ today, items }: { today: string; items: BoardItemDto[] }) {
+function AgendaBoard({ today, items: allItems }: { today: string; items: BoardItemDto[] }) {
   const [week, setWeek] = useState(0);
   const change = useBoardChange();
   const toast = useToast();
   const linkOf = useRecordLink();
   const { fading, toggle } = useTaskToggle();
+  const swipe = useTaskSwipe(toggle);
+  const hidden = useHiddenTasks();
+  // A tarefa excluída pelo gesto some na hora, antes de o servidor excluir (dá para desfazer).
+  const items = allItems.filter((item) => !hidden.has(item.id));
   const days = agendaWeek(addDays(today, week * AGENDA_DAYS));
   const lists = agendaLists(items, days, today);
   const ghosts = repeatGhosts(items, days, today);
@@ -124,6 +130,16 @@ function AgendaBoard({ today, items }: { today: string; items: BoardItemDto[] })
     );
   }
 
+  function swipeCard(id: string, listKey: string) {
+    const item = byId.get(id);
+    if (!item) return null;
+    return (
+      <SwipeRow sides={taskSwipeSides(item)} onSwipe={(side) => swipe.onSwipe(item, side)}>
+        {card(id, listKey)}
+      </SwipeRow>
+    );
+  }
+
   return (
     <div>
       <PageTitle title="Agenda" text={agendaMonth(days)} action={<WeekNav week={week} onChange={setWeek} />} />
@@ -132,7 +148,7 @@ function AgendaBoard({ today, items }: { today: string; items: BoardItemDto[] })
         <div className="flex flex-col gap-5 md:flex-row md:items-stretch md:gap-3 md:overflow-x-auto md:pb-6">
           {ids(OVERDUE_KEY).length ? (
             <OverdueColumn count={ids(OVERDUE_KEY).length} action={<PassToToday ids={ids(OVERDUE_KEY)} today={today} />}>
-              <AgendaList listKey={OVERDUE_KEY} ids={ids(OVERDUE_KEY)} accepts={false} renderCard={card} />
+              <AgendaList listKey={OVERDUE_KEY} ids={ids(OVERDUE_KEY)} accepts={false} renderCard={swipeCard} />
             </OverdueColumn>
           ) : null}
           {days.map((day) => {
@@ -145,13 +161,13 @@ function AgendaBoard({ today, items }: { today: string; items: BoardItemDto[] })
                 count={ids(key).length}
                 footer={<AddTask id={`nova-tarefa-${day}`} day={day} today={today} label="Adicionar" />}
               >
-                <AgendaList listKey={key} ids={ids(key)} accepts renderCard={card} />
+                <AgendaList listKey={key} ids={ids(key)} accepts renderCard={swipeCard} />
                 <RepeatGhostList ghosts={ghosts[day]} linkOf={(ghost) => linkOf(ghost.item)} />
               </AgendaDayColumn>
             );
           })}
           <UndatedColumn count={ids(UNDATED_KEY).length}>
-            <AgendaList listKey={UNDATED_KEY} ids={ids(UNDATED_KEY)} accepts empty="Toda tarefa tem prazo." renderCard={card} />
+            <AgendaList listKey={UNDATED_KEY} ids={ids(UNDATED_KEY)} accepts empty="Toda tarefa tem prazo." renderCard={swipeCard} />
             <div className="border-b border-line px-3 md:border-0 md:px-1">
               <AddTask id="nova-tarefa-sem-prazo" day={null} today={today} label="Adicionar" />
             </div>
@@ -161,6 +177,7 @@ function AgendaBoard({ today, items }: { today: string; items: BoardItemDto[] })
           {dnd.activeId && dnd.activeColumn ? <div className="w-[16.5rem] rounded-control border border-accent bg-card shadow-card">{card(dnd.activeId, dnd.activeColumn)}</div> : null}
         </DragOverlay>
       </DndContext>
+      {swipe.dialog}
       <RecordModalHost />
     </div>
   );

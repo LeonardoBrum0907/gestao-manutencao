@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-type ToastInput = { text: string; action?: { label: string; run: () => void } };
+// ms: quanto tempo fica na tela. Sem ele, 4s; com ação, 8s.
+type ToastInput = { text: string; action?: { label: string; run: () => void }; ms?: number };
 type Toast = ToastInput & { id: number };
 
 const ToastContext = createContext<(toast: ToastInput) => void>(() => undefined);
@@ -22,7 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast((current) => (current?.id === toast.id ? null : current)), toast.action ? 8000 : 4000);
+    const timer = window.setTimeout(() => setToast((current) => (current?.id === toast.id ? null : current)), toast.ms ?? (toast.action ? 8000 : 4000));
     return () => window.clearTimeout(timer);
   }, [toast]);
 
